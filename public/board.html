@@ -10,40 +10,73 @@
 <link rel="stylesheet" href="/style.css">
 <style>
 body{overflow:hidden}
-.stage{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:2.4vw;padding:3vw}
-.left{display:grid;align-content:start;gap:2vw}
-.ttl{font-family:"Black Han Sans",sans-serif;font-size:clamp(24px,3.2vw,56px);line-height:1.1}
-.phase{font-size:clamp(16px,1.6vw,28px);color:var(--mute);font-weight:700}
-.big{font-family:"Black Han Sans",sans-serif;font-size:clamp(64px,11vw,200px);line-height:.9;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stage{height:calc(100dvh - 84px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:2.2vw;padding:2.4vw 2.4vw 1.2vw}
+.left{display:grid;align-content:start;gap:1.6vw;min-height:0}
+.ttl{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,54px);line-height:1.1}
+.phase{font-size:clamp(15px,1.5vw,26px);color:var(--mute);font-weight:700}
+.big{font-family:"Black Han Sans",sans-serif;font-size:clamp(60px,10vw,190px);line-height:.9;font-variant-numeric:tabular-nums}
 .big.hot{color:var(--red)}
-.curm{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,52px);line-height:1.15;color:var(--gold)}
+.big.word{font-size:clamp(44px,6.5vw,120px)}
+.curm{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,2.8vw,50px);line-height:1.15;color:var(--gold)}
 .curm small{display:block;font-family:"Noto Sans KR",sans-serif;font-size:.45em;color:var(--mute);font-weight:700}
-.qrbox{display:flex;gap:1.6vw;align-items:center;background:var(--panel);border-radius:2vw;padding:1.4vw}
-.qrbox img{width:clamp(120px,15vw,260px);aspect-ratio:1;background:#fff;border-radius:1vw;padding:.6vw}
-.qrbox b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(20px,2.2vw,40px);display:block;line-height:1.15}
-.qrbox span{color:var(--mute);font-size:clamp(14px,1.3vw,22px);word-break:break-all}
-.bars{display:grid;gap:1vw;align-content:start}
-.bar{display:grid;grid-template-columns:3.2em minmax(0,7em) minmax(0,1fr) 3em;gap:1vw;align-items:center;font-size:clamp(16px,1.8vw,32px)}
+.qrbox{display:flex;gap:1.4vw;align-items:center;background:var(--panel);border-radius:1.6vw;padding:1.2vw}
+.qrbox img{width:clamp(110px,13vw,230px);aspect-ratio:1;background:#fff;border-radius:1vw;padding:.5vw}
+.qrbox b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(18px,2vw,36px);display:block;line-height:1.15}
+.qrbox span{color:var(--mute);font-size:clamp(13px,1.2vw,20px);word-break:break-all}
+.right{display:grid;grid-template-rows:auto minmax(0,1fr);gap:1.4vw;min-height:0}
+.bars{display:grid;gap:.7vw;align-content:start}
+.bar{display:grid;grid-template-columns:3.2em minmax(0,7em) minmax(0,1fr) 3.6em;gap:1vw;align-items:center;font-size:clamp(15px,1.6vw,30px)}
 .bar .rk{font-family:"Black Han Sans",sans-serif;color:var(--mute)}
 .bar .nm{font-family:"Black Han Sans",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar .tr{height:1.3em;background:var(--panel);border-radius:99px;overflow:hidden}
+.bar .tr{height:1.2em;background:var(--panel);border-radius:99px;overflow:hidden}
 .bar .tr i{display:block;height:100%;background:var(--c);border-radius:99px;transition:width .6s}
 .bar .pt{font-family:"Black Han Sans",sans-serif;color:var(--gold);text-align:right}
-.right{display:grid;grid-template-rows:auto minmax(0,1fr);gap:2vw;min-height:0}
-.show{position:relative;border-radius:2vw;overflow:hidden;background:var(--panel);min-height:0;display:grid;place-items:center}
-.show img,.show video{width:100%;height:100%;object-fit:contain;background:#000}
-.show .cap{position:absolute;left:1.2vw;bottom:1.2vw;background:rgba(20,8,26,.85);padding:.6vw 1.2vw;border-radius:99px;font-weight:700;font-size:clamp(14px,1.5vw,26px);display:flex;gap:.6em;align-items:center}
-.show .empty{color:var(--mute);font-size:clamp(18px,2vw,34px);text-align:center;padding:2vw}
-.podium{display:grid;gap:1.2vw}
-.podium div{display:flex;gap:1.4vw;align-items:center;background:var(--panel);border-radius:1.6vw;padding:1.2vw 1.6vw;font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,2.8vw,52px)}
-.podium div:first-child{background:linear-gradient(135deg,rgba(255,194,61,.35),var(--panel) 65%);font-size:clamp(28px,3.6vw,68px)}
+/* 사진은 칸 안에 '전체'가 보이도록: 절대 위치 + contain */
+.frame{position:relative;border-radius:1.6vw;overflow:hidden;background:#000;min-height:0}
+.frame>img,.frame>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.frame .cap{position:absolute;left:1vw;bottom:1vw;background:rgba(20,8,26,.85);padding:.5vw 1.1vw;border-radius:99px;font-weight:700;font-size:clamp(13px,1.4vw,24px);display:flex;gap:.6em;align-items:center}
+.frame .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:clamp(16px,1.8vw,30px);text-align:center;padding:2vw;background:var(--panel)}
+.podium{display:grid;gap:1vw}
+.podium div{display:flex;gap:1.2vw;align-items:center;background:var(--panel);border-radius:1.4vw;padding:1vw 1.4vw;font-family:"Black Han Sans",sans-serif;font-size:clamp(20px,2.5vw,46px)}
+.podium div:first-child{background:linear-gradient(135deg,rgba(255,194,61,.35),var(--panel) 65%);font-size:clamp(26px,3.2vw,60px)}
 .podium .p{margin-left:auto;color:var(--gold)}
-@media(max-width:800px){body{overflow:auto}.stage{grid-template-columns:minmax(0,1fr);height:auto}.show{aspect-ratio:4/3}}
+/* 하단 조 선택 */
+.tabs{position:fixed;left:0;right:0;bottom:0;height:84px;display:flex;gap:10px;align-items:center;padding:0 2.4vw;background:rgba(20,8,26,.95);border-top:1px solid var(--line);overflow-x:auto;z-index:20}
+.tabs .lab{color:var(--mute);font-weight:700;white-space:nowrap;font-size:15px}
+.tab{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-family:"Black Han Sans",sans-serif;font-size:20px;cursor:pointer}
+.tab.on{border-color:var(--c,var(--pink));background:var(--panel2);box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+.tab kbd{font-family:"Noto Sans KR",sans-serif;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+/* 조 상세: 사진 + AI 평가 */
+.detail{position:fixed;inset:0 0 84px 0;z-index:15;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);gap:1.4vw;padding:2vw 2.4vw 1.4vw;
+  background-image:radial-gradient(circle at 10% 0%,rgba(255,45,138,.22),transparent 40%)}
+.dhead{display:flex;gap:1.2vw;align-items:center;flex-wrap:wrap}
+.dteam{display:flex;align-items:center;gap:.5em;font-family:"Black Han Sans",sans-serif;font-size:clamp(26px,3.2vw,56px)}
+.dteam .dot{width:.55em;height:.55em}
+.mchips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.mchip{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.mchip.on{border-color:var(--gold);color:var(--gold)}
+.mchip b{font-family:"Black Han Sans",sans-serif;font-weight:400;color:var(--gold)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:2vw;min-height:0}
+.eval{background:var(--panel);border:1px solid var(--line);border-radius:1.6vw;padding:1.5vw 1.8vw;display:grid;align-content:start;gap:.9vw;overflow:auto;min-height:0}
+.eval .mt{color:var(--mute);font-weight:700;font-size:clamp(14px,1.3vw,22px)}
+.score{display:flex;align-items:baseline;gap:.4em;flex-wrap:wrap}
+.score b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(48px,5.6vw,110px);line-height:.9;color:var(--gold)}
+.score span{font-size:clamp(16px,1.6vw,28px);color:var(--mute);font-weight:700}
+.who{display:inline-flex;font-size:clamp(13px,1.1vw,18px);font-weight:900;padding:4px 12px;border-radius:99px;background:var(--panel2);color:var(--mint)}
+.item{display:grid;gap:4px}
+.item .ih{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:clamp(15px,1.45vw,26px)}
+.item .ih span:last-child{font-family:"Black Han Sans",sans-serif;font-weight:400;color:var(--gold);white-space:nowrap}
+.item .ib{height:12px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.item .ib i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--pink),var(--gold));transition:width .6s}
+.item p{color:var(--mute);font-size:clamp(13px,1.2vw,21px)}
+.quote{font-size:clamp(17px,1.7vw,30px);font-weight:700;line-height:1.4;border-left:5px solid var(--pink);padding-left:.8em}
+.wait2{color:var(--mute);font-size:clamp(18px,1.8vw,32px);font-weight:700}
+@media(max-width:800px){body{overflow:auto}.stage{grid-template-columns:minmax(0,1fr);height:auto;padding-bottom:100px}.frame{aspect-ratio:4/3}.dgrid{grid-template-columns:minmax(0,1fr)}.detail{overflow:auto}.detail .frame{aspect-ratio:4/3}}
 </style>
 </head>
 <body>
 <div class="conn" id="conn" hidden>연결이 끊겼어요 · 다시 연결하는 중…</div>
-<div class="stage">
+<div class="stage" id="stage">
   <section class="left">
     <div><div class="ttl" id="ttl">미션 챌린지</div><div class="phase" id="phase">연결 중</div></div>
     <div class="big" id="big">--:--</div>
@@ -52,9 +85,23 @@ body{overflow:hidden}
   </section>
   <section class="right">
     <div class="bars" id="bars"></div>
-    <div class="show" id="show"><div class="empty">인증 사진이 올라오면 여기에 보여요</div></div>
+    <div class="frame" id="show"><div class="empty">인증 사진이 올라오면 여기에 보여요</div></div>
   </section>
 </div>
+
+<section class="detail" id="detail" hidden>
+  <div class="dhead">
+    <div class="dteam" id="dteam"></div>
+    <div class="mchips" id="mchips"></div>
+  </div>
+  <div class="dgrid">
+    <div class="frame" id="dphoto"></div>
+    <div class="eval" id="deval"></div>
+  </div>
+</section>
+
+<nav class="tabs" id="tabs" aria-label="조 선택"></nav>
+
 <script src="/socket.io/socket.io.js"></script>
 <script src="/shared.js"></script>
 <script>
@@ -62,11 +109,18 @@ body{overflow:hidden}
   const { esc } = MC;
   const $ = s => document.querySelector(s);
   const socket = io({ transports: ['websocket', 'polling'] });
-  let S = null, slide = 0, lastBars = '', lastShowKey = '';
+  let S = null, slide = 0, lastBars = '', lastShowKey = '', selTeam = null, selMission = null, lastTabs = '', lastDKey = '', lastPhotoKey = '';
   $('#url').textContent = location.origin + '/';
   socket.on('connect', () => { $('#conn').hidden = true; socket.emit('hello', { role: 'board' }); });
   socket.on('disconnect', () => { $('#conn').hidden = false; });
   socket.on('state', st => { S = st; MC.sync(st.serverNow); render(); });
+
+  const latestOf = (teamId, missionId) => {
+    let best = null;
+    for (const s of S.submissions) if (s.teamId === teamId && s.missionId === missionId && s.status !== 'rejected' && (!best || best.at <= s.at)) best = s;
+    return best;
+  };
+  const defaultMission = () => (S.missions[S.cur] || S.missions[S.missions.length - 1] || {}).id || null;
 
   function render() {
     if (!S) return;
@@ -78,20 +132,94 @@ body{overflow:hidden}
     const showCur = (S.phase === 'playing' || S.phase === 'ended') && cm;
     $('#curm').hidden = !showCur;
     if (showCur) $('#curm').innerHTML = `<small>미션 ${S.cur + 1} / ${S.missionCount}${S.phase === 'ended' ? ' · 종료' : ''}</small>${esc(cm.title)}`;
-    const max = Math.max(1, ...S.scores.map(r => r.total), S.missions.reduce((a, m) => a + m.points * 100, 0) * 0.6);
-    const bars = S.scores.map(r => {
-      const t = tm[r.teamId] || { name: '?', color: '#fff' };
-      return `<div class="bar" style="--c:${esc(t.color)}"><span class="rk">${r.rank}위</span><span class="nm">${esc(t.name)}</span><span class="tr"><i style="width:${Math.max(2, r.total / max * 100)}%"></i></span><span class="pt">${r.total}</span></div>`;
-    }).join('');
+
+    const max = Math.max(1, ...S.scores.map(r => r.total), S.missions.reduce((a, m) => a + m.points * 100, 0) * 0.5);
+    let bars;
     if (S.phase === 'results') {
-      const html = `<div class="podium">${S.scores.slice(0, 3).map(r => {
+      bars = `<div class="podium">${S.scores.slice(0, 3).map(r => {
         const t = tm[r.teamId] || { name: '?', color: '#fff' };
         return `<div><span>${r.rank}위</span><i class="dot" style="--c:${esc(t.color)};width:.6em;height:.6em"></i><span>${esc(t.name)}</span><span class="p">${r.total}점</span></div>`;
       }).join('')}</div>`;
-      if (html !== lastBars) { $('#bars').innerHTML = html; lastBars = html; }
-    } else if (bars !== lastBars) { $('#bars').innerHTML = bars; lastBars = bars; }
+    } else {
+      bars = S.scores.map(r => {
+        const t = tm[r.teamId] || { name: '?', color: '#fff' };
+        return `<div class="bar" style="--c:${esc(t.color)}"><span class="rk">${r.rank}위</span><span class="nm">${esc(t.name)}</span><span class="tr"><i style="width:${Math.max(2, r.total / max * 100)}%"></i></span><span class="pt">${r.total}</span></div>`;
+      }).join('');
+    }
+    if (bars !== lastBars) { $('#bars').innerHTML = bars; lastBars = bars; }
+
+    const tabs = `<span class="lab">조 선택 · 사진과 AI 평가 보기</span><button class="tab ${selTeam ? '' : 'on'}" data-team=""><kbd>0</kbd>전체 슬라이드</button>`
+      + S.teams.map((t, i) => `<button class="tab ${selTeam === t.id ? 'on' : ''}" data-team="${esc(t.id)}" style="--c:${esc(t.color)}">${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}</button>`).join('');
+    if (tabs !== lastTabs) { $('#tabs').innerHTML = tabs; lastTabs = tabs; }
+
+    if (selTeam && !tm[selTeam]) selTeam = null;
+    if (selMission && !S.missions.some(m => m.id === selMission)) selMission = null;
+    $('#detail').hidden = !selTeam;
+    if (selTeam) renderDetail(tm[selTeam]);
     tick(); showSlide(false);
   }
+
+  function renderDetail(t) {
+    const mid = selMission || defaultMission();
+    const mm = MC.missionMap(S);
+    const m = mm[mid];
+    const chips = S.missions.map((x, i) => {
+      const s = latestOf(t.id, x.id);
+      const sc = s && s.score !== null ? `<b>${s.score}</b>` : s ? '<span class="mute">채점 전</span>' : '<span class="mute">—</span>';
+      return `<button class="mchip ${x.id === mid ? 'on' : ''}" data-mission="${esc(x.id)}">${i + 1}. ${esc(x.title)} ${sc}</button>`;
+    }).join('');
+    const head = `<i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}${t.size ? `<span class="mute" style="font-family:'Noto Sans KR',sans-serif;font-size:.42em;font-weight:700">조원 ${t.size}명</span>` : ''}`;
+    if ($('#dteam').innerHTML !== head) $('#dteam').innerHTML = head;
+    if ($('#mchips').innerHTML !== chips) $('#mchips').innerHTML = chips;
+
+    const s = m ? latestOf(t.id, m.id) : null;
+    const photoKey = s ? s.url : 'none:' + t.id + mid;
+    if (photoKey !== lastPhotoKey) {
+      $('#dphoto').innerHTML = s ? MC.media(s, { controls: true }).replace('controls autoplay', 'controls autoplay muted loop') : '<div class="empty">이 미션에 올린 사진이 아직 없어요</div>';
+      lastPhotoKey = photoKey;
+    }
+
+    let ev;
+    if (!m) ev = '<p class="wait2">공개된 미션이 없어요</p>';
+    else if (!s) ev = `<div class="mt">${esc(m.title)}</div><p class="wait2">아직 사진을 올리지 않았어요</p>`;
+    else if (s.score === null) {
+      ev = `<div class="mt">${esc(m.title)}</div><p class="wait2">${s.ai === 'queued' || s.ai === 'running' ? 'AI가 채점하는 중이에요…' : m.judge === 'host' ? '진행자 심사 전이에요' : 'AI 채점 전이에요'}</p>`;
+    } else {
+      const w = m.points || 1;
+      const items = s.scoredBy === 'ai' && s.aiItems ? s.aiItems : [];
+      ev = `<div class="mt">${esc(m.title)} · ${w * 100}점 만점</div>
+        <div class="score"><b>${s.score}</b><span>/ 100점${w > 1 ? ` × ${w} = ${s.score * w}점` : ''}</span></div>
+        <div><span class="who">${s.scoredBy === 'ai' ? 'AI 평가' : '진행자 심사'}${s.ai === 'invalid' ? ' · 무효 판정' : ''}</span></div>
+        ${items.map(it => `<div class="item"><div class="ih"><span>${esc(it.name)}</span><span>${it.score} / ${it.max}</span></div>
+          <div class="ib"><i style="width:${it.max ? Math.round(it.score / it.max * 100) : 0}%"></i></div>${it.reason ? `<p>${esc(it.reason)}</p>` : ''}</div>`).join('')}
+        ${s.note && s.note !== '진행자 심사' ? `<p class="quote">${esc(s.note)}</p>` : ''}`;
+    }
+    const dkey = ev;
+    if (dkey !== lastDKey) { $('#deval').innerHTML = ev; lastDKey = dkey; }
+  }
+
+  function selectTeam(id) {
+    selTeam = id || null;
+    selMission = null; lastPhotoKey = ''; lastDKey = '';
+    render();
+  }
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) selectTeam(b.dataset.team); });
+  $('#mchips').addEventListener('click', e => {
+    const b = e.target.closest('[data-mission]'); if (!b) return;
+    selMission = b.dataset.mission; lastPhotoKey = ''; render();
+  });
+  document.addEventListener('keydown', e => {
+    if (!S || e.target.closest('input,textarea,select')) return;
+    if (e.key === '0' || e.key === 'Escape') return selectTeam(null);
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 9 && S.teams[n - 1]) return selectTeam(S.teams[n - 1].id);
+    if (selTeam && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      const ids = S.missions.map(m => m.id);
+      let i = ids.indexOf(selMission || defaultMission());
+      i = Math.max(0, Math.min(ids.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)));
+      selMission = ids[i]; lastPhotoKey = ''; render();
+    }
+  });
 
   function pool() {
     if (!S) return [];
@@ -111,17 +239,16 @@ body{overflow:hidden}
     if (s.id === lastShowKey) return;
     lastShowKey = s.id;
     const t = MC.teamMap(S)[s.teamId] || { name: '?', color: '#fff' }, m = MC.missionMap(S)[s.missionId] || { title: '' };
-    box.innerHTML = MC.media(s).replace('<video ', '<video autoplay loop ') + `<div class="cap"><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)} · ${esc(m.title)}</div>`;
+    box.innerHTML = MC.media(s).replace('<video ', '<video autoplay loop ') + `<div class="cap"><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)} · ${esc(m.title)}${s.score !== null ? ` · <span style="color:var(--gold)">${s.score}점</span>` : ''}</div>`;
   }
-  setInterval(() => showSlide(true), 5000);
+  setInterval(() => { if (!selTeam) showSlide(true); }, 5000);
 
   function tick() {
     if (!S) return;
     const el = $('#big');
     if (S.phase === 'playing') { const left = S.endsAt - MC.now(); el.textContent = MC.fmt(left); el.className = 'big' + (left <= 60000 ? ' hot' : ''); }
     else if (S.phase === 'ready') { el.textContent = MC.fmt(S.durationMin * 60000); el.className = 'big'; }
-    else { el.textContent = S.phase === 'results' ? '결과 발표' : S.phase === 'voting' ? '투표 중' : '종료'; el.className = 'big'; el.style.fontSize = 'clamp(48px,7vw,130px)'; }
-    if (S.phase === 'playing' || S.phase === 'ready') el.style.fontSize = '';
+    else { el.textContent = S.phase === 'results' ? '결과 발표' : S.phase === 'voting' ? '투표 중' : '종료'; el.className = 'big word'; }
   }
   setInterval(tick, 250);
 }

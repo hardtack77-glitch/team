@@ -391,6 +391,11 @@ io.on('connection', socket => {
     sub.scoredBy = 'host';
     if (sub.ai) sub.ai = 'done';
   });
+  adminOn('admin:teamSize', p => {
+    const t = S.teams.find(x => x.id === cleanId(p.teamId));
+    if (!t) throw new Error('없는 조예요');
+    t.size = clampInt(p.size, 0, 99, 0);
+  });
   adminOn('admin:adjust', p => {
     const t = S.teams.find(x => x.id === cleanId(p.teamId));
     if (!t) throw new Error('없는 조예요');

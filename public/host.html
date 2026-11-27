@@ -58,6 +58,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 @media(max-width:860px){.mrow{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px}.mrow .ttl-in,.mrow .desc{grid-column:2/6}.mrow .n{grid-row:span 3}}
 .rub{grid-column:2/-1}.rub summary{cursor:pointer;color:var(--gold);font-size:14px;font-weight:700;padding:4px 0}.rub textarea{font-size:14px;line-height:1.5;margin-top:6px}
 .names{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important}.tsz{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:6px;align-items:center}
+.sz{display:inline-flex;gap:4px;align-items:center}.sz input{width:64px;min-height:36px;padding:4px 8px;text-align:right}.sz input:placeholder-shown{border-color:var(--pink)}
 .fi .sc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .fi .sc input{min-height:34px;padding:4px 8px;font-size:15px;width:72px}
 .fi .scv{font-family:"Black Han Sans",sans-serif;font-size:20px;color:var(--gold)}
@@ -104,10 +105,10 @@ fieldset:disabled{opacity:.55}
       <section class="card">
         <h3>점수판</h3>
         <div style="overflow-x:auto"><table>
-          <thead><tr><th>순위</th><th>조</th><th class="num">인원</th><th class="num">완료</th><th class="num">미션</th><th class="num">베스트컷</th><th class="num">보정</th><th class="num">합계</th></tr></thead>
+          <thead><tr><th>순위</th><th>조</th><th class="num">조원 수</th><th class="num">접속</th><th class="num">완료</th><th class="num">미션</th><th class="num">베스트컷</th><th class="num">보정</th><th class="num">합계</th></tr></thead>
           <tbody id="score"></tbody>
         </table></div>
-        <p class="mute" style="font-size:13px;margin-top:8px">미션 점수 = 심사 점수(100점 만점) × 가중치. 조마다 마지막으로 올린 인증만 반영돼요. 보정은 ±5점씩, 베스트 컷 보너스(30·20·10점)는 결과 발표 때 더해져요.</p>
+        <p class="mute" style="font-size:13px;margin-top:8px">미션 점수 = 심사 점수(100점 만점) × 가중치. 조마다 마지막으로 올린 인증만 반영돼요. 보정은 ±5점씩, 베스트 컷 보너스(30·20·10점)는 결과 발표 때 더해져요. <b style="color:var(--ink)">조원 수</b>는 대표 1명만 접속하더라도 그 조의 실제 전체 인원을 넣어 주세요 — AI가 참여도를 판단하는 기준이 돼요.</p>
       </section>
     </div>
 
@@ -261,12 +262,25 @@ fieldset:disabled{opacity:.55}
     const html = S.scores.map(r => {
       const t = tm[r.teamId] || { name: '?', color: '#fff', members: 0 };
       return `<tr><td><b>${r.rank}위</b></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><i class="dot" style="--c:${esc(t.color)}"></i><b>${esc(t.name)}</b></span></td>
-        <td class="num">${t.members}</td><td class="num">${r.done}/${S.missions.length}${r.pending ? `<br><span style="color:var(--pink);font-size:12px">심사대기 ${r.pending}</span>` : ''}</td><td class="num">${r.mission}</td><td class="num">${r.bonus}</td>
+        <td class="num"><span class="sz"><input type="number" min="0" max="99" inputmode="numeric" data-size="${esc(r.teamId)}" value="${t.size || ''}" placeholder="?" aria-label="${esc(t.name)} 조원 수"><span class="mute">명</span></span></td><td class="num">${t.members}</td><td class="num">${r.done}/${S.missions.length}${r.pending ? `<br><span style="color:var(--pink);font-size:12px">심사대기 ${r.pending}</span>` : ''}</td><td class="num">${r.mission}</td><td class="num">${r.bonus}</td>
         <td class="num"><span class="adj"><button data-adj="${esc(r.teamId)}" data-d="-5" aria-label="${esc(t.name)} 5점 빼기">−</button><b style="min-width:26px;text-align:center">${r.adjust}</b><button data-adj="${esc(r.teamId)}" data-d="5" aria-label="${esc(t.name)} 5점 더하기">+</button></span></td>
         <td class="num tot">${r.total}</td></tr>`;
     }).join('');
-    if ($('#score').innerHTML !== html) $('#score').innerHTML = html;
+    const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#score');
+    if ($('#score').innerHTML !== html && !editing) $('#score').innerHTML = html;
   }
+  function saveSize(el) {
+    const v = el.value.trim();
+    const n = v === '' ? 0 : parseInt(v, 10);
+    if (!(n >= 0 && n <= 99)) return MC.toast('조원 수는 0~99로 입력해 주세요', true);
+    socket.emit('admin:teamSize', { teamId: el.dataset.size, size: n }, r => {
+      if (r && r.ok) MC.toast(n ? `조원 ${n}명 저장` : '조원 수를 비웠어요');
+      else MC.toast((r && r.error) || '저장 실패', true);
+    });
+  }
+  $('#score').addEventListener('change', e => { if (e.target.dataset.size) saveSize(e.target); });
+  $('#score').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.size) { e.preventDefault(); e.target.blur(); } });
+  $('#score').addEventListener('focusout', () => setTimeout(() => { if (S) renderScore(); }, 60));
   $('#score').addEventListener('click', e => {
     const b = e.target.closest('[data-adj]'); if (!b) return;
     act('admin:adjust', { teamId: b.dataset.adj, delta: Number(b.dataset.d) });

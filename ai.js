@@ -173,7 +173,8 @@ async function scorePhoto({ filePath, mime, mission, teamName, teamSize }) {
 
 [이 사진 정보]
 - 조 이름: ${teamName}
-- 조 인원: ${teamSize ? teamSize + '명' : '알 수 없음 (사진 속 인원이 조 전원이라고 가정)'}
+- 조 전체 인원(진행자가 입력): ${teamSize ? teamSize + '명 — 참여 비율은 반드시 이 숫자를 분모로 계산하세요' : '알 수 없음 (사진 속 인원이 조 전원이라고 가정)'}
+- 촬영: 조 대표 1명의 휴대폰으로 찍은 사진입니다.
 - 미션 설명: ${mission.desc || '-'}
 위 평가표대로 채점해 JSON만 출력하세요.`;
   let lastErr;
