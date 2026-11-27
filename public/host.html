@@ -53,6 +53,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .mrow{display:grid;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1.3fr) 118px 90px 128px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .mrow .n{font-family:"Black Han Sans",sans-serif;color:var(--mute);text-align:center}
+.mrow .mv{display:grid;gap:2px}.mrow .mv button{width:28px;height:21px;border-radius:6px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:10px;line-height:1;padding:0;color:var(--ink)}.mrow .mv button:disabled{opacity:.25;cursor:default}
 .mrow .del{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;cursor:pointer;color:var(--red);font-weight:900}
 @media(max-width:860px){.mrow{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px}.mrow .ttl-in,.mrow .desc{grid-column:2/6}.mrow .n{grid-row:span 3}}
 .rub{grid-column:2/-1}.rub summary{cursor:pointer;color:var(--gold);font-size:14px;font-weight:700;padding:4px 0}.rub textarea{font-size:14px;line-height:1.5;margin-top:6px}
@@ -271,7 +272,7 @@ fieldset:disabled{opacity:.55}
         : !isLive ? '<span class="mute">이전 업로드 · 점수 미반영</span>'
         : `<div class="sc">${s.score === null
               ? (s.ai === 'queued' || s.ai === 'running' ? '<span class="wait">AI 채점 중…</span>'
-                : s.ai === 'error' ? '<span class="wait">AI 채점 실패 · 직접 입력</span>'
+                : s.ai === 'error' ? `<span class="wait">AI 채점 실패 · 직접 입력</span><span class="mute" style="font-size:12px;line-height:1.4;flex-basis:100%;word-break:break-all">${esc(s.aiError || '')}</span>`
                 : `<span class="wait">${m.judge === 'host' || !S.ai || s.kind !== 'photo' ? '진행자 심사 대기' : 'AI 심사 대기'}</span>`)
               : `<span class="scv">${s.score}점</span>${w > 1 ? `<span class="mute">×${w}</span>` : ''}<span class="mute" style="font-size:12px">${s.scoredBy === 'ai' ? 'AI' : '진행자'}${s.ai === 'invalid' ? ' · 무효' : ''}</span>`}</div>
            ${s.aiItems && s.scoredBy === 'ai' ? `<span class="mute" style="font-size:12px;line-height:1.4">${s.aiItems.map(it => `${esc(it.name)} ${it.score}/${it.max}`).join(' · ')}</span>` : ''}
@@ -366,7 +367,7 @@ fieldset:disabled{opacity:.55}
     $('#sTeams').value = d.teams.length;
     $('#sNames').innerHTML = d.teams.map((n, i) => `<div class="tsz"><input data-tn="${i}" value="${esc(n)}" maxlength="16" aria-label="${i + 1}번째 조 이름"><input data-ts="${i}" type="number" min="0" max="99" inputmode="numeric" value="${d.sizes[i] || ''}" placeholder="인원" aria-label="${i + 1}번째 조 인원"><span class="mute">명</span></div>`).join('');
     $('#sMissions').innerHTML = d.missions.map((m, i) => `<div class="mrow">
-      <span class="n">${i + 1}</span>
+      <span class="n mv"><button type="button" data-up-m="${i}" ${i === 0 ? 'disabled' : ''} aria-label="미션 ${i + 1} 위로">▲</button><span>${i + 1}</span><button type="button" data-down-m="${i}" ${i === d.missions.length - 1 ? 'disabled' : ''} aria-label="미션 ${i + 1} 아래로">▼</button></span>
       <input class="ttl-in" data-mf="title" data-i="${i}" value="${esc(m.title)}" maxlength="40" placeholder="미션 제목" aria-label="미션 ${i + 1} 제목">
       <input class="desc" data-mf="desc" data-i="${i}" value="${esc(m.desc || '')}" maxlength="80" placeholder="설명 (선택)" aria-label="미션 ${i + 1} 설명">
       <select data-mf="points" data-i="${i}" aria-label="미션 ${i + 1} 가중치">${[1, 2, 3].map(p => `<option value="${p}" ${+m.points === p ? 'selected' : ''}>×${p} (${p * 100}점)</option>`).join('')}</select>
@@ -395,6 +396,13 @@ fieldset:disabled{opacity:.55}
   });
   $('#setForm').addEventListener('change', e => { if (e.target.dataset.mf) { draft.missions[+e.target.dataset.i][e.target.dataset.mf] = e.target.value; markDirty(); if (e.target.dataset.mf === 'judge') drawSettings(); } });
   $('#sMissions').addEventListener('click', e => {
+    const mu = e.target.closest('[data-up-m]'), md = e.target.closest('[data-down-m]');
+    if (mu || md) {
+      const i = +(mu ? mu.dataset.upM : md.dataset.downM), j = mu ? i - 1 : i + 1;
+      if (j < 0 || j >= draft.missions.length) return;
+      [draft.missions[i], draft.missions[j]] = [draft.missions[j], draft.missions[i]];
+      markDirty(); drawSettings(); return;
+    }
     const d = e.target.closest('[data-del]'); if (!d) return;
     const i = +d.dataset.del, m = draft.missions[i];
     if (draft.missions.length <= 1) return MC.toast('미션이 하나 이상 있어야 해요', true);

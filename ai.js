@@ -3,7 +3,8 @@
  * AI 사진 채점
  * Render 환경변수에 아래 중 하나만 넣으면 자동으로 켜집니다.
  *   ANTHROPIC_API_KEY  (Claude)   — 기본 모델 claude-sonnet-5-5
- *   OPENAI_API_KEY     (ChatGPT)  — 기본 모델 gpt-4o-mini
+ *   OPENAI_API_KEY     (ChatGPT 또는 OpenAI 호환 중계 서비스) — 기본 모델 gpt-4o-mini
+ *     └ 중계 서비스(예: 스쿨오더)는 OPENAI_BASE_URL=https://schoolorder.kr/v1, AI_MODEL=claude-sonnet-5-5 도 함께
  *   GEMINI_API_KEY     (Gemini)   — 기본 모델 gemini-2.5-flash
  * 모델을 바꾸려면 AI_MODEL 환경변수를 넣으세요.
  */
@@ -77,7 +78,12 @@ function defaultRubric(title) {
 function provider() {
   if (process.env.AI_PROVIDER === 'mock') return { name: 'mock', label: '테스트용' };
   if (process.env.ANTHROPIC_API_KEY) return { name: 'anthropic', label: 'Claude', model: process.env.AI_MODEL || 'claude-sonnet-5-5' };
-  if (process.env.OPENAI_API_KEY) return { name: 'openai', label: 'ChatGPT', model: process.env.AI_MODEL || 'gpt-4o-mini' };
+  if (process.env.OPENAI_API_KEY) {
+    const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+    const custom = !/api\.openai\.com/.test(base);
+    let host = base; try { host = new URL(base).host; } catch (_) {}
+    return { name: 'openai', base, custom, label: custom ? `${process.env.AI_MODEL || 'AI'} (${host})` : 'ChatGPT', model: process.env.AI_MODEL || 'gpt-4o-mini' };
+  }
   if (process.env.GEMINI_API_KEY) return { name: 'gemini', label: 'Gemini', model: process.env.AI_MODEL || 'gemini-2.5-flash' };
   return null;
 }
@@ -88,8 +94,17 @@ async function post(url, headers, body, ms) {
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctl.signal });
     const text = await r.text();
-    if (!r.ok) throw new Error(`AI 서버 응답 ${r.status}: ${text.slice(0, 200)}`);
+    if (!r.ok) {
+      const hint = r.status === 401 || r.status === 403 ? ' — 키가 틀렸거나 OPENAI_BASE_URL이 빠졌어요'
+        : r.status === 404 ? ' — 주소나 AI_MODEL 이름을 확인하세요'
+        : r.status === 400 ? ' — 이 모델이 사진 입력을 지원하는지 확인하세요'
+        : r.status === 402 || r.status === 429 ? ' — 크레딧이나 사용 한도를 확인하세요' : '';
+      throw new Error(`AI 서버 응답 ${r.status}${hint} (${text.slice(0, 160)})`);
+    }
     return JSON.parse(text);
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('AI 응답이 60초 안에 오지 않았어요');
+    throw e;
   } finally { clearTimeout(t); }
 }
 
@@ -109,11 +124,12 @@ async function callModel(p, prompt, b64, mime) {
     return (j.content || []).map(c => c.text || '').join('');
   }
   if (p.name === 'openai') {
-    const j = await post('https://api.openai.com/v1/chat/completions',
-      { authorization: 'Bearer ' + process.env.OPENAI_API_KEY },
-      { model: p.model, temperature: 0, response_format: { type: 'json_object' },
+    const body = { model: p.model, temperature: 0, max_tokens: 800,
         messages: [{ role: 'system', content: COMMON_RULES },
-          { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } }] }] }, 60000);
+          { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } }] }] };
+    // 중계 서비스는 response_format을 지원하지 않을 수 있어 OpenAI 본사 주소일 때만 사용
+    if (!p.custom) body.response_format = { type: 'json_object' };
+    const j = await post(p.base + '/chat/completions', { authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body, 60000);
     return j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : '';
   }
   const j = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(p.model)}:generateContent`,

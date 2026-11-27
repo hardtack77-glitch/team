@@ -34,8 +34,8 @@ const COLORS = ['#ff2d8a', '#3bc9ff', '#ffc23d', '#4fe08a', '#b07cff', '#ff7a45'
 const DEFAULT_MISSIONS = [
   { title: '조원 전원 하트 단체사진', desc: '하트사진을 만드세요', points: 1, kind: 'photo', judge: 'ai' },
   { title: "신발로 'U+' 만들기", desc: '조원들 신발만 써서 글자를 완성', points: 2, kind: 'photo', judge: 'ai' },
-  { title: '가장 인상적인 사진', desc: '감동 또는 재미! 우리 조가 고른 가장 인상적인 사진 한 장', points: 1, kind: 'photo', judge: 'host' },
-  { title: '영화 포스터 패러디', desc: '아는 영화 포스터 하나를 조원들이 재현', points: 2, kind: 'photo', judge: 'ai' }
+  { title: '영화 포스터 패러디', desc: '아는 영화 포스터 하나를 조원들이 재현', points: 2, kind: 'photo', judge: 'ai' },
+  { title: '가장 인상적인 사진', desc: '감동 또는 재미! 우리 조가 고른 가장 인상적인 사진 한 장', points: 1, kind: 'photo', judge: 'host' }
 ];
 const DEFAULT_TEAMS = ['CS1실', 'CS2실', '전문실', 'QAA', '강사', '운영'];
 
@@ -134,7 +134,7 @@ function computeScores() {
   return list;
 }
 
-const pubSub = s => ({ id: s.id, teamId: s.teamId, missionId: s.missionId, url: '/media/' + s.file, kind: s.kind, status: s.status, at: s.at, score: typeof s.score === 'number' ? s.score : null, note: s.note || '', ai: s.ai || null, aiItems: s.aiItems || null, scoredBy: s.scoredBy || null });
+const pubSub = s => ({ id: s.id, teamId: s.teamId, missionId: s.missionId, url: '/media/' + s.file, kind: s.kind, status: s.status, at: s.at, score: typeof s.score === 'number' ? s.score : null, note: s.note || '', ai: s.ai || null, aiItems: s.aiItems || null, scoredBy: s.scoredBy || null, aiError: s.ai === 'error' ? (s.aiError || '') : '' });
 
 function buildState(admin) {
   const open = admin || S.phase !== 'ready';
@@ -366,7 +366,7 @@ io.on('connection', socket => {
     if (!sub) throw new Error('없는 인증이에요');
     if (!AI.provider()) throw new Error('AI 키가 설정되지 않았어요 (Render 환경변수 확인)');
     if (sub.kind !== 'photo') throw new Error('영상은 진행자가 직접 채점해 주세요');
-    delete sub.score; delete sub.note; delete sub.aiItems; delete sub.scoredBy;
+    delete sub.score; delete sub.note; delete sub.aiItems; delete sub.scoredBy; delete sub.aiError;
     queueAi(sub.id);
   });
   adminOn('admin:score', p => {
