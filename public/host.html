@@ -88,6 +88,7 @@ fieldset:disabled{opacity:.55}
       <div class="steps" id="steps"></div>
       <div class="phase" id="phase"></div>
       <div class="row" id="ctlBtns"></div>
+      <div class="row" id="aiBar" hidden></div>
     </section>
 
     <div class="two">
@@ -221,7 +222,26 @@ fieldset:disabled{opacity:.55}
     };
     const html = btns[S.phase] || '';
     if ($('#ctlBtns').innerHTML !== html) $('#ctlBtns').innerHTML = html;
+    // AI 채점 대기: AI 심사 미션의 최신 사진 중 아직 점수 없는 것
+    const lat = {};
+    for (const s of S.submissions) if (s.status !== 'rejected') { const k = s.teamId + '|' + s.missionId; if (!lat[k] || lat[k].at <= s.at) lat[k] = s; }
+    const mmap = MC.missionMap(S);
+    const aiWait = Object.values(lat).filter(s => mmap[s.missionId] && mmap[s.missionId].judge !== 'host' && s.kind === 'photo' && s.score === null && s.ai !== 'queued' && s.ai !== 'running');
+    const aiRun = Object.values(lat).filter(s => s.ai === 'queued' || s.ai === 'running').length;
+    const curWait = cm ? aiWait.filter(s => s.missionId === cm.id).length : 0;
+    let ab = '';
+    if (S.ai && (aiWait.length || aiRun)) {
+      ab = (cm && curWait && cm.judge !== 'host' ? `<button class="btn gold" data-aiall="${esc(cm.id)}">${S.cur + 1}번 미션 AI 채점 시작 (${curWait}장)</button>` : '')
+        + (aiWait.length > curWait ? `<button class="btn ghost" data-aiall="">전체 미채점 AI 채점 (${aiWait.length}장)</button>` : '')
+        + (aiRun ? `<span class="mute">AI 채점 중 ${aiRun}장…</span>` : '');
+    }
+    $('#aiBar').hidden = !ab;
+    if ($('#aiBar').innerHTML !== ab) $('#aiBar').innerHTML = ab;
   }
+  $('#aiBar').addEventListener('click', e => {
+    const b = e.target.closest('[data-aiall]'); if (!b) return;
+    act('admin:aiScoreAll', b.dataset.aiall ? { missionId: b.dataset.aiall } : {}, 'AI 채점을 시작했어요');
+  });
   $('#ctlBtns').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
@@ -273,10 +293,10 @@ fieldset:disabled{opacity:.55}
         : `<div class="sc">${s.score === null
               ? (s.ai === 'queued' || s.ai === 'running' ? '<span class="wait">AI 채점 중…</span>'
                 : s.ai === 'error' ? `<span class="wait">AI 채점 실패 · 직접 입력</span><span class="mute" style="font-size:12px;line-height:1.4;flex-basis:100%;word-break:break-all">${esc(s.aiError || '')}</span>`
-                : `<span class="wait">${m.judge === 'host' || !S.ai || s.kind !== 'photo' ? '진행자 심사 대기' : 'AI 심사 대기'}</span>`)
+                : `<span class="wait">${m.judge === 'host' || !S.ai || s.kind !== 'photo' ? '진행자 심사 대기' : 'AI 채점 대기 (진행자가 시작)'}</span>`)
               : `<span class="scv">${s.score}점</span>${w > 1 ? `<span class="mute">×${w}</span>` : ''}<span class="mute" style="font-size:12px">${s.scoredBy === 'ai' ? 'AI' : '진행자'}${s.ai === 'invalid' ? ' · 무효' : ''}</span>`}</div>
            ${s.aiItems && s.scoredBy === 'ai' ? `<span class="mute" style="font-size:12px;line-height:1.4">${s.aiItems.map(it => `${esc(it.name)} ${it.score}/${it.max}`).join(' · ')}</span>` : ''}
-           ${m.judge !== 'host' && S.ai && s.kind === 'photo' && s.ai !== 'queued' && s.ai !== 'running' ? `<button class="btn sm ghost" data-rescore="${esc(s.id)}">AI 다시 채점</button>` : ''}
+           ${m.judge !== 'host' && S.ai && s.kind === 'photo' && s.ai !== 'queued' && s.ai !== 'running' ? `<button class="btn sm ghost" data-rescore="${esc(s.id)}">${s.score === null && s.ai !== 'error' ? 'AI 채점' : 'AI 다시 채점'}</button>` : ''}
            <div class="sc"><input type="number" min="0" max="100" inputmode="numeric" id="sc-${esc(s.id)}" placeholder="0~100" value="${s.score === null ? '' : s.score}" aria-label="심사 점수"><button class="btn sm" data-score="${esc(s.id)}">저장</button></div>
            ${s.note && s.note !== '진행자 심사' ? `<span class="mute" style="font-size:12px">${esc(s.note)}</span>` : ''}`;
       return `<div class="fi ${s.status === 'rejected' ? 'rejected' : ''} ${!isLive && s.status !== 'rejected' ? 'old' : ''} ${isLive && s.score === null ? 'need' : ''}">
@@ -320,7 +340,7 @@ fieldset:disabled{opacity:.55}
       return act('admin:score', { id: lbs.dataset.lbscore, score: v === '' ? null : Number(v) }, v === '' ? '점수를 비웠어요' : `${v}점 저장`);
     }
     const rs = e.target.closest('[data-rescore]');
-    if (rs) return act('admin:rescore', { id: rs.dataset.rescore }, 'AI 채점을 다시 요청했어요');
+    if (rs) return act('admin:rescore', { id: rs.dataset.rescore }, 'AI 채점을 요청했어요');
     const sb = e.target.closest('[data-score]');
     if (sb) return saveScore(sb.dataset.score);
     const ds = e.target.closest('[data-delsub]');

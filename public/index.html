@@ -159,7 +159,7 @@
     let status = '', action = '', body = '';
     if (st === 'done') {
       const sc = s.score === null || s.score === undefined
-        ? `<span class="mute" style="font-size:14px">· ${s.ai === 'queued' || s.ai === 'running' ? 'AI가 채점하는 중…' : '심사 대기'}</span>`
+        ? `<span class="mute" style="font-size:14px">· ${s.ai === 'queued' || s.ai === 'running' ? 'AI가 채점하는 중…' : '심사 전 (곧 공개돼요)'}</span>`
         : `<span style="color:var(--gold);font-family:'Black Han Sans',sans-serif;font-size:18px">· ${s.score}점${m.points > 1 ? ` ×${m.points}` : ''}</span>`;
       status = `<span class="state ok">${MC.icon.check} 인증 완료 ${sc}</span>${s.note && s.note !== '진행자 심사' ? `<p style="display:block;font-size:14px">${esc(s.note)}</p>` : ''}${s.aiItems && s.scoredBy === 'ai' ? `<p style="display:block;font-size:13px">${s.aiItems.map(it => `${esc(it.name)} ${it.score}/${it.max}${it.reason ? ' – ' + esc(it.reason) : ''}`).join('<br>')}</p>` : ''}`;
       body = `<button class="thumb" data-open="${esc(s.id)}" aria-label="인증 크게 보기">${MC.media(s)}</button>`;

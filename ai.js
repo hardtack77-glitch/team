@@ -119,18 +119,20 @@ async function callModel(p, prompt, b64, mime) {
   if (p.name === 'anthropic') {
     const j = await post('https://api.anthropic.com/v1/messages',
       { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      { model: p.model, max_tokens: 800, temperature: 0, system: COMMON_RULES,
+      { model: p.model, max_tokens: 2000, temperature: 0, system: COMMON_RULES,
         messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: prompt }] }] }, 60000);
     return (j.content || []).map(c => c.text || '').join('');
   }
   if (p.name === 'openai') {
-    const body = { model: p.model, temperature: 0, max_tokens: 800,
+    const body = { model: p.model, temperature: 0, max_tokens: 2000,
         messages: [{ role: 'system', content: COMMON_RULES },
           { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } }] }] };
     // 중계 서비스는 response_format을 지원하지 않을 수 있어 OpenAI 본사 주소일 때만 사용
     if (!p.custom) body.response_format = { type: 'json_object' };
     const j = await post(p.base + '/chat/completions', { authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body, 60000);
-    return j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : '';
+    const msg = j.choices && j.choices[0] && j.choices[0].message;
+    const c = msg ? msg.content : '';
+    return Array.isArray(c) ? c.map(x => (typeof x === 'string' ? x : x.text || '')).join('') : (c || '');
   }
   const j = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(p.model)}:generateContent`,
     { 'x-goog-api-key': process.env.GEMINI_API_KEY },
@@ -142,9 +144,13 @@ async function callModel(p, prompt, b64, mime) {
 }
 
 function parse(text) {
-  const m = String(text).match(/\{[\s\S]*\}/);
-  if (!m) throw new Error('AI 응답에서 점수를 찾지 못했어요');
-  const j = JSON.parse(m[0]);
+  const raw = String(text || '');
+  const sample = raw.replace(/\s+/g, ' ').trim().slice(0, 120) || '(빈 응답)';
+  const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error(`AI 응답에서 점수를 찾지 못했어요 · 응답: ${sample}`);
+  let j;
+  try { j = JSON.parse(raw.slice(start, end + 1)); }
+  catch (_) { throw new Error(`AI 응답 형식이 깨졌어요 · 응답: ${sample}`); }
   const items = (Array.isArray(j.items) ? j.items : []).slice(0, 8).map(it => {
     const max = Math.max(0, Math.min(100, Number(it.max) || 0));
     return { name: String(it.name || '').slice(0, 20), max, score: Math.max(0, Math.min(max, Math.round(Number(it.score) || 0))), reason: String(it.reason || '').slice(0, 60) };
@@ -163,7 +169,7 @@ async function scorePhoto({ filePath, mime, mission, teamName, teamSize }) {
   if (!SUPPORTED.includes(mime)) throw new Error('이 사진 형식은 AI가 읽을 수 없어요 (진행자 채점)');
   const b64 = fs.readFileSync(filePath).toString('base64');
   const rubric = (mission.rubric && mission.rubric.trim()) || defaultRubric(mission.title);
-  const prompt = `${rubric}
+  const base = `${rubric}
 
 [이 사진 정보]
 - 조 이름: ${teamName}
@@ -172,6 +178,8 @@ async function scorePhoto({ filePath, mime, mission, teamName, teamSize }) {
 위 평가표대로 채점해 JSON만 출력하세요.`;
   let lastErr;
   for (let i = 0; i < 2; i++) {
+    // 두 번째 시도에서는 설명 없이 JSON만 짧게 쓰라고 한 번 더 강조
+    const prompt = i === 0 ? base : base + '\n\n중요: 설명이나 생각 과정은 쓰지 말고, 첫 글자를 { 로 시작하는 JSON 한 개만 출력하세요. reason은 15자 이내로 짧게.';
     try { return parse(await callModel(p, prompt, b64, mime)); }
     catch (e) { lastErr = e; }
   }

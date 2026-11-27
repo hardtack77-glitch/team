@@ -234,7 +234,7 @@ app.post('/api/upload', (req, res) => {
     }
     const sub = { id: newId('s'), teamId, missionId, file: req.file.filename, kind, mime: req.file.mimetype, status: 'ok', at: now, deviceId: cleanId(req.body.deviceId) };
     S.submissions.push(sub);
-    if (mission.judge !== 'host' && kind === 'photo' && AI.provider()) queueAi(sub.id);
+    // AI 채점은 자동으로 하지 않고 진행자가 'AI 채점 시작'을 눌렀을 때 실행
     save();
     broadcast();
     res.json({ ok: true, submission: pubSub(sub) });
@@ -360,6 +360,17 @@ io.on('connection', socket => {
     const sub = S.submissions.find(s => s.id === cleanId(p.id));
     if (!sub) throw new Error('없는 인증이에요');
     sub.status = p.status === 'rejected' ? 'rejected' : 'ok';
+  });
+  adminOn('admin:aiScoreAll', p => {
+    if (!AI.provider()) throw new Error('AI 키가 설정되지 않았어요 (Render 환경변수 확인)');
+    const mid = p.missionId ? cleanId(p.missionId) : null;
+    const targets = latestSubs().filter(s => {
+      const m = S.missions.find(x => x.id === s.missionId);
+      return m && m.judge !== 'host' && s.kind === 'photo' && typeof s.score !== 'number'
+        && s.ai !== 'queued' && s.ai !== 'running' && (!mid || s.missionId === mid);
+    });
+    if (!targets.length) throw new Error('AI로 채점할 사진이 없어요');
+    for (const s of targets) { delete s.aiError; queueAi(s.id); }
   });
   adminOn('admin:rescore', p => {
     const sub = S.submissions.find(s => s.id === cleanId(p.id));
