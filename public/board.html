@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>큰 화면 · 미션 챌린지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+body{overflow:hidden}
+.stage{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:2.4vw;padding:3vw}
+.left{display:grid;align-content:start;gap:2vw}
+.ttl{font-family:"Black Han Sans",sans-serif;font-size:clamp(24px,3.2vw,56px);line-height:1.1}
+.phase{font-size:clamp(16px,1.6vw,28px);color:var(--mute);font-weight:700}
+.big{font-family:"Black Han Sans",sans-serif;font-size:clamp(64px,11vw,200px);line-height:.9;font-variant-numeric:tabular-nums;color:var(--ink)}
+.big.hot{color:var(--red)}
+.qrbox{display:flex;gap:1.6vw;align-items:center;background:var(--panel);border-radius:2vw;padding:1.4vw}
+.qrbox img{width:clamp(120px,15vw,260px);aspect-ratio:1;background:#fff;border-radius:1vw;padding:.6vw}
+.qrbox b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(20px,2.2vw,40px);display:block;line-height:1.15}
+.qrbox span{color:var(--mute);font-size:clamp(14px,1.3vw,22px);word-break:break-all}
+.bars{display:grid;gap:1vw;align-content:start}
+.bar{display:grid;grid-template-columns:3.2em minmax(0,7em) minmax(0,1fr) 3em;gap:1vw;align-items:center;font-size:clamp(16px,1.8vw,32px)}
+.bar .rk{font-family:"Black Han Sans",sans-serif;color:var(--mute)}
+.bar .nm{font-family:"Black Han Sans",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .tr{height:1.3em;background:var(--panel);border-radius:99px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--c);border-radius:99px;transition:width .6s}
+.bar .pt{font-family:"Black Han Sans",sans-serif;color:var(--gold);text-align:right}
+.right{display:grid;grid-template-rows:auto minmax(0,1fr);gap:2vw;min-height:0}
+.show{position:relative;border-radius:2vw;overflow:hidden;background:var(--panel);min-height:0;display:grid;place-items:center}
+.show img,.show video{width:100%;height:100%;object-fit:contain;background:#000}
+.show .cap{position:absolute;left:1.2vw;bottom:1.2vw;background:rgba(20,8,26,.85);padding:.6vw 1.2vw;border-radius:99px;font-weight:700;font-size:clamp(14px,1.5vw,26px);display:flex;gap:.6em;align-items:center}
+.show .empty{color:var(--mute);font-size:clamp(18px,2vw,34px);text-align:center;padding:2vw}
+.podium{display:grid;gap:1.2vw}
+.podium div{display:flex;gap:1.4vw;align-items:center;background:var(--panel);border-radius:1.6vw;padding:1.2vw 1.6vw;font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,2.8vw,52px)}
+.podium div:first-child{background:linear-gradient(135deg,rgba(255,194,61,.35),var(--panel) 65%);font-size:clamp(28px,3.6vw,68px)}
+.podium .p{margin-left:auto;color:var(--gold)}
+@media(max-width:800px){body{overflow:auto}.stage{grid-template-columns:minmax(0,1fr);height:auto}.show{aspect-ratio:4/3}}
+</style>
+</head>
+<body>
+<div class="conn" id="conn" hidden>연결이 끊겼어요 · 다시 연결하는 중…</div>
+<div class="stage">
+  <section class="left">
+    <div><div class="ttl" id="ttl">미션 챌린지</div><div class="phase" id="phase">연결 중</div></div>
+    <div class="big" id="big">--:--</div>
+    <div class="qrbox" id="qrbox"><img src="/qr.svg" alt="참가 QR"><div><b>QR 찍고<br>우리 조 선택!</b><span id="url"></span></div></div>
+  </section>
+  <section class="right">
+    <div class="bars" id="bars"></div>
+    <div class="show" id="show"><div class="empty">인증 사진이 올라오면 여기에 보여요</div></div>
+  </section>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/shared.js"></script>
+<script>
+{
+  const { esc } = MC;
+  const $ = s => document.querySelector(s);
+  const socket = io({ transports: ['websocket', 'polling'] });
+  let S = null, slide = 0, lastBars = '', lastShowKey = '';
+  $('#url').textContent = location.origin + '/';
+  socket.on('connect', () => { $('#conn').hidden = true; socket.emit('hello', { role: 'board' }); });
+  socket.on('disconnect', () => { $('#conn').hidden = false; });
+  socket.on('state', st => { S = st; MC.sync(st.serverNow); render(); });
+
+  function render() {
+    if (!S) return;
+    $('#ttl').textContent = S.title;
+    const tm = MC.teamMap(S);
+    $('#phase').textContent = S.phase === 'voting' ? `베스트 컷 투표 중 · ${S.voteCount}표` : MC.phaseLabel[S.phase];
+    $('#qrbox').hidden = S.phase === 'results';
+    const max = Math.max(1, ...S.scores.map(r => r.total), S.missions.reduce((a, m) => a + m.points, 0) * 0.6);
+    const bars = S.scores.map(r => {
+      const t = tm[r.teamId] || { name: '?', color: '#fff' };
+      return `<div class="bar" style="--c:${esc(t.color)}"><span class="rk">${r.rank}위</span><span class="nm">${esc(t.name)}</span><span class="tr"><i style="width:${Math.max(2, r.total / max * 100)}%"></i></span><span class="pt">${r.total}</span></div>`;
+    }).join('');
+    if (S.phase === 'results') {
+      const html = `<div class="podium">${S.scores.slice(0, 3).map(r => {
+        const t = tm[r.teamId] || { name: '?', color: '#fff' };
+        return `<div><span>${r.rank}위</span><i class="dot" style="--c:${esc(t.color)};width:.6em;height:.6em"></i><span>${esc(t.name)}</span><span class="p">${r.total}점</span></div>`;
+      }).join('')}</div>`;
+      if (html !== lastBars) { $('#bars').innerHTML = html; lastBars = html; }
+    } else if (bars !== lastBars) { $('#bars').innerHTML = bars; lastBars = bars; }
+    tick(); showSlide(false);
+  }
+
+  function pool() {
+    if (!S) return [];
+    if (S.phase === 'results' && S.voteResults) {
+      const byId = Object.fromEntries(S.submissions.map(s => [s.id, s]));
+      const best = S.voteResults.filter(v => v.rank <= 3).map(v => byId[v.submissionId]).filter(Boolean);
+      if (best.length) return best;
+    }
+    return S.submissions.filter(s => s.status !== 'rejected' && s.kind === 'photo').slice(-12).reverse();
+  }
+  function showSlide(advance) {
+    const list = pool();
+    const box = $('#show');
+    if (!list.length) { if (lastShowKey !== 'empty') { box.innerHTML = '<div class="empty">인증 사진이 올라오면 여기에 보여요</div>'; lastShowKey = 'empty'; } return; }
+    if (advance) slide++;
+    const s = list[slide % list.length];
+    if (s.id === lastShowKey) return;
+    lastShowKey = s.id;
+    const t = MC.teamMap(S)[s.teamId] || { name: '?', color: '#fff' }, m = MC.missionMap(S)[s.missionId] || { title: '' };
+    box.innerHTML = MC.media(s).replace('<video ', '<video autoplay loop ') + `<div class="cap"><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)} · ${esc(m.title)}</div>`;
+  }
+  setInterval(() => showSlide(true), 5000);
+
+  function tick() {
+    if (!S) return;
+    const el = $('#big');
+    if (S.phase === 'playing') { const left = S.endsAt - MC.now(); el.textContent = MC.fmt(left); el.className = 'big' + (left <= 60000 ? ' hot' : ''); }
+    else if (S.phase === 'ready') { el.textContent = MC.fmt(S.durationMin * 60000); el.className = 'big'; }
+    else { el.textContent = S.phase === 'results' ? '결과 발표' : S.phase === 'voting' ? '투표 중' : '종료'; el.className = 'big'; el.style.fontSize = 'clamp(48px,7vw,130px)'; }
+    if (S.phase === 'playing' || S.phase === 'ready') el.style.fontSize = '';
+  }
+  setInterval(tick, 250);
+}
+</script>
+</body>
+</html>

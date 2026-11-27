@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a0f1f">
+<title>미션 챌린지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+.dock{position:sticky;top:0;z-index:10;background:rgba(26,15,31,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding-bottom:8px;border-bottom:1px solid var(--line)}
+.dock .top{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0}
+.teambar{display:flex;align-items:center;gap:8px;padding:10px 16px 0;max-width:720px;margin:0 auto}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 2px;max-width:720px;margin:0 auto;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip .chip{flex:none;border:1.5px solid transparent}
+.strip .chip.me{border-color:var(--c)}
+.strip .chip b{color:var(--gold);font-variant-numeric:tabular-nums}
+.hero{text-align:center;padding:26px 8px 18px}
+.hero h1{font-size:clamp(32px,9vw,46px)}
+.hero h2{font-size:clamp(26px,7vw,34px)}
+.hero p{margin-top:8px}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.teambtn{display:grid;gap:4px;place-items:center;min-height:110px;border-radius:20px;border:0;cursor:pointer;background:var(--c);color:#1a0f1f;box-shadow:0 6px 0 rgba(0,0,0,.3),inset 0 -40px 60px rgba(0,0,0,.08);padding:12px}
+.teambtn b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:30px;line-height:1}
+.teambtn span{font-size:13px;font-weight:700;opacity:.8}
+.teambtn:active{transform:translateY(3px)}
+.badge{display:inline-grid;place-items:center;width:132px;height:132px;border-radius:50%;background:var(--c);color:#1a0f1f;font-family:"Black Han Sans",sans-serif;font-size:40px;margin:6px auto 16px;box-shadow:0 0 0 10px rgba(255,255,255,.06),0 0 60px var(--c)}
+.wait{display:inline-flex;gap:6px;margin-top:18px}
+.wait i{width:10px;height:10px;border-radius:50%;background:var(--pink);animation:bob 1.2s infinite}
+.wait i:nth-child(2){animation-delay:.15s}.wait i:nth-child(3){animation-delay:.3s}
+@keyframes bob{50%{transform:translateY(-8px);opacity:.5}}
+.meter{height:12px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:14px auto 0;max-width:360px}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--gold));border-radius:99px;transition:width .4s}
+.missions{display:grid;gap:12px}
+.mission{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:10px;position:relative}
+.mission.done{border-color:rgba(62,230,176,.55)}
+.mission.rejected{border-color:var(--red)}
+.m-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kind{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--mute)}
+.pts{font-family:"Black Han Sans",sans-serif;font-size:20px;color:var(--gold);white-space:nowrap}
+.mission h3{font-size:22px}
+.mission p{color:var(--mute);font-size:15px}
+.state{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
+.state.ok{color:var(--mint)}.state.no{color:var(--red)}
+.thumb{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3;border:0;padding:0;cursor:zoom-in;width:100%;display:block}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.bar{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mint);transition:width .2s}
+.over{font-size:clamp(44px,14vw,72px);color:var(--gold)}
+.section-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:22px 0 10px}
+.section-h h3{font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{position:relative;border:2.5px solid transparent;border-radius:16px;overflow:hidden;padding:0;background:#000;aspect-ratio:1;cursor:pointer;display:block;width:100%}
+.tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.tile .tag{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:5px;background:rgba(20,8,26,.82);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px}
+.tile.own{opacity:.55}
+.tile.voted{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,194,61,.35)}
+.tile .star{position:absolute;right:6px;top:6px;background:var(--gold);color:#2b1500;font-size:12px;font-weight:900;padding:3px 9px;border-radius:99px}
+.podium{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.podium li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.podium li.me{border-color:var(--c)}
+.podium li.r1{background:linear-gradient(135deg,rgba(255,194,61,.28),var(--panel) 60%);border-color:var(--gold)}
+.rk{font-family:"Black Han Sans",sans-serif;font-size:28px;width:52px;text-align:center;color:var(--mute)}
+.r1 .rk{color:var(--gold);font-size:34px}.r2 .rk{color:#e6e6f0}.r3 .rk{color:#e9a36b}
+.tn{font-family:"Black Han Sans",sans-serif;font-size:22px;display:flex;align-items:center;gap:8px}
+.bd{font-size:13px;color:var(--mute)}
+.tot{font-family:"Black Han Sans",sans-serif;font-size:28px;color:var(--gold);white-space:nowrap}
+.best{display:grid;gap:12px}
+.bestcard{background:var(--panel);border-radius:var(--r);overflow:hidden;border:1.5px solid var(--line)}
+.bestcard .thumb{border-radius:0;aspect-ratio:16/10}
+.bestcard div.cap{padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font-size:14px;padding:8px}
+</style>
+</head>
+<body>
+<div class="conn" id="conn" hidden>연결이 끊겼어요 · 다시 연결하는 중…</div>
+<div class="dock">
+<header class="top">
+  <div class="ttl" id="ttl">미션 챌린지</div>
+  <div class="timer off" id="timer">연결 중</div>
+</header>
+<div class="teambar" id="teambar" hidden></div>
+<nav class="strip" id="strip" aria-label="실시간 순위" hidden></nav>
+</div>
+<main class="wrap" id="view">
+  <div class="hero"><h2>접속 중…</h2><div class="wait"><i></i><i></i><i></i></div></div>
+</main>
+<input type="file" id="file" hidden>
+<dialog class="lb" id="lb">
+  <div class="lb-media" id="lbMedia"></div>
+  <div class="lb-body">
+    <div id="lbInfo"></div>
+    <div class="row" id="lbAct"></div>
+  </div>
+</dialog>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/shared.js"></script>
+<script>
+{
+  const { esc } = MC;
+  const $ = s => document.querySelector(s);
+  const view = $('#view'), fileIn = $('#file'), lb = $('#lb');
+  const did = MC.deviceId();
+  const socket = io({ transports: ['websocket', 'polling'] });
+  let S = null, myTeam = null, myVote = null, lastHtml = '', pending = null, lbId = null;
+  const uploading = {};
+
+  socket.on('connect', () => {
+    $('#conn').hidden = true;
+    socket.emit('hello', { role: 'player', deviceId: did }, r => {
+      if (r && r.ok) { myTeam = r.teamId; myVote = r.myVote; render(); }
+    });
+  });
+  socket.on('disconnect', () => { $('#conn').hidden = false; });
+  socket.on('state', st => {
+    S = st; MC.sync(st.serverNow);
+    if (myTeam && !st.teams.some(t => t.id === myTeam)) myTeam = null;
+    render();
+  });
+
+  /* ---------- 화면 ---------- */
+  function latestByMission(teamId) {
+    const out = {};
+    for (const s of S.submissions) if (s.teamId === teamId) out[s.missionId] = s;
+    return out;
+  }
+
+  function pickView() {
+    return `<section class="hero"><h1>우리 조를<br>선택하세요</h1><p class="mute">같은 조원끼리 미션 현황이 실시간으로 공유돼요</p></section>
+      <div class="teams">${S.teams.map(t => `
+        <button class="teambtn" data-team="${esc(t.id)}" style="--c:${esc(t.color)}">
+          <b>${esc(t.name)}</b><span>${t.members}명 참여 중</span>
+        </button>`).join('')}</div>`;
+  }
+
+  function readyView(team) {
+    return `<section class="hero">
+      <div class="badge" style="--c:${esc(team.color)}">${esc(team.name)}</div>
+      <h2>입장 완료!</h2>
+      <p class="mute">조원 ${team.members}명 함께하는 중 · 미션 ${S.missionCount}개 · 제한 ${S.durationMin}분</p>
+      <p style="margin-top:14px">진행자가 시작하면 미션이 공개돼요.<br>휴대폰 카메라를 미리 준비해 주세요!</p>
+      <div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
+    </section>
+    <p style="text-align:center"><button class="link" data-change>조를 잘못 골랐어요</button></p>`;
+  }
+
+  function missionCard(m, s) {
+    const up = uploading[m.id];
+    const st = up != null ? 'uploading' : !s ? 'todo' : s.status === 'rejected' ? 'rejected' : 'done';
+    const kindIcon = MC.icon[m.kind] || MC.icon.photo;
+    let status = '', action = '', body = '';
+    if (st === 'done') {
+      status = `<span class="state ok">${MC.icon.check} 인증 완료</span>`;
+      body = `<button class="thumb" data-open="${esc(s.id)}" aria-label="인증 크게 보기">${MC.media(s)}</button>`;
+      action = `<button class="btn ghost sm" data-up="${esc(m.id)}">${kindIcon} 다시 올리기</button>`;
+    } else if (st === 'rejected') {
+      status = `<span class="state no">반려됐어요 · 다시 올려주세요</span>`;
+      action = `<button class="btn block" data-up="${esc(m.id)}">${kindIcon} 다시 올리기</button>`;
+    } else if (st === 'uploading') {
+      body = `<div class="bar"><i id="pg-${esc(m.id)}" style="width:${up}%"></i></div>`;
+      action = `<button class="btn block" disabled>올리는 중 <span id="pl-${esc(m.id)}">${up}%</span></button>`;
+    } else {
+      action = `<button class="btn block" data-up="${esc(m.id)}">${kindIcon} ${m.kind === 'video' ? '영상 찍고 올리기' : m.kind === 'any' ? '사진·영상 올리기' : '사진 찍고 올리기'}</button>`;
+    }
+    return `<article class="mission ${st}">
+      <div class="m-head"><span class="kind">${kindIcon} ${MC.kindLabel(m.kind)} 미션</span><span class="pts">+${m.points}점</span></div>
+      <h3>${esc(m.title)}</h3>
+      ${m.desc ? `<p>${esc(m.desc)}</p>` : ''}
+      ${status}${body}${action}
+    </article>`;
+  }
+
+  function playView(team) {
+    const latest = latestByMission(team.id);
+    const done = S.missions.filter(m => latest[m.id] && latest[m.id].status !== 'rejected').length;
+    const pct = S.missions.length ? Math.round(done / S.missions.length * 100) : 0;
+    return `<section class="hero" style="padding-top:14px">
+      <h2>${esc(team.name)} 미션 ${done} / ${S.missions.length}</h2>
+      <div class="meter"><i style="width:${pct}%"></i></div>
+      <p class="mute">조원 누구든 올리면 모두의 화면에 바로 반영돼요</p>
+    </section>
+    <div class="missions">${S.missions.map(m => missionCard(m, latest[m.id])).join('')}</div>`;
+  }
+
+  function endedView(team) {
+    const sc = S.scores.find(r => r.teamId === team.id) || { done: 0, total: 0, rank: '-' };
+    return `<section class="hero">
+      <h1 class="over">시간 종료!</h1>
+      <p style="margin-top:12px;font-size:18px"><b>${esc(team.name)}</b> · 미션 ${sc.done}/${S.missions.length} 완료 · 현재 ${sc.rank}위</p>
+      <p class="mute" style="margin-top:10px">잠시 후 베스트 컷 투표가 시작돼요.<br>다른 조의 사진을 구경할 준비를 해 주세요!</p>
+      <div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
+    </section>`;
+  }
+
+  function tile(s, tm) {
+    const t = tm[s.teamId] || { name: '?', color: '#fff' };
+    const own = s.teamId === myTeam, voted = s.id === myVote;
+    return `<button class="tile ${own ? 'own' : ''} ${voted ? 'voted' : ''}" data-open="${esc(s.id)}" aria-label="${esc(t.name)} 인증 보기">
+      ${MC.media(s)}
+      <span class="tag"><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}${own ? ' · 우리 조' : ''}</span>
+      ${voted ? '<span class="star">내 투표</span>' : ''}
+    </button>`;
+  }
+
+  function voteView() {
+    const tm = MC.teamMap(S);
+    const subs = S.submissions.filter(s => s.status !== 'rejected');
+    const groups = S.missions.map(m => ({ m, list: subs.filter(s => s.missionId === m.id) })).filter(g => g.list.length);
+    const b = S.voteBonus || [];
+    return `<section class="hero" style="padding-bottom:6px">
+      <h2>베스트 컷 투표</h2>
+      <p class="mute">가장 웃기거나 멋진 한 컷에 투표하세요<br>1인 1표 · 바꾸기 가능 · 우리 조 작품은 투표 불가</p>
+      <p style="margin-top:8px"><span class="chip">1위 +${b[0] || 0}점 · 2위 +${b[1] || 0}점 · 3위 +${b[2] || 0}점</span></p>
+      ${myVote ? '' : '<p style="margin-top:10px;color:var(--gold);font-weight:700">아직 투표하지 않았어요</p>'}
+    </section>
+    ${groups.length ? groups.map(g => `
+      <div class="section-h"><h3>${esc(g.m.title)}</h3><span class="mute">${g.list.length}컷</span></div>
+      <div class="grid">${g.list.map(s => tile(s, tm)).join('')}</div>`).join('')
+      : '<p class="mute" style="text-align:center">올라온 인증이 없어요</p>'}`;
+  }
+
+  function resultView() {
+    const tm = MC.teamMap(S), mm = MC.missionMap(S);
+    const best = (S.voteResults || []).filter(v => v.rank <= 3);
+    const subById = Object.fromEntries(S.submissions.map(s => [s.id, s]));
+    return `<section class="hero"><h1 style="color:var(--gold)">최종 결과</h1><p class="mute">미션 점수 + 베스트 컷 보너스 + 진행자 보너스</p></section>
+    <ol class="podium">${S.scores.map(r => {
+      const t = tm[r.teamId] || { name: '?', color: '#fff' };
+      return `<li class="r${r.rank} ${r.teamId === myTeam ? 'me' : ''}" style="--c:${esc(t.color)}">
+        <span class="rk">${r.rank}위</span>
+        <div><div class="tn"><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}</div>
+        <div class="bd">미션 ${r.mission} · 베스트 컷 ${r.bonus}${r.adjust ? ` · 보너스 ${r.adjust > 0 ? '+' : ''}${r.adjust}` : ''}</div></div>
+        <span class="tot">${r.total}점</span></li>`;
+    }).join('')}</ol>
+    ${best.length ? `<div class="section-h"><h3>베스트 컷</h3></div><div class="best">${best.map(v => {
+      const s = subById[v.submissionId]; if (!s) return '';
+      const t = tm[v.teamId] || { name: '?', color: '#fff' }, m = mm[v.missionId] || { title: '' };
+      return `<div class="bestcard"><button class="thumb" data-open="${esc(s.id)}">${MC.media(s)}</button>
+        <div class="cap"><span class="tn" style="font-size:18px"><span style="color:var(--gold)">${v.rank}위</span><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}</span>
+        <span class="mute">${esc(m.title)} · ${v.votes}표 · +${v.bonus}점</span></div></div>`;
+    }).join('')}</div>` : ''}
+    <p class="mute" style="text-align:center;margin-top:24px">한 해 동안 정말 고생 많으셨습니다!</p>`;
+  }
+
+  function render() {
+    if (!S) return;
+    $('#ttl').textContent = S.title;
+    document.title = S.title;
+    const tm = MC.teamMap(S);
+    const team = myTeam && tm[myTeam];
+
+    const tb = $('#teambar');
+    tb.hidden = !team;
+    if (team) {
+      const html = `<span class="chip"><i class="dot" style="--c:${esc(team.color)}"></i>${esc(team.name)}</span><span class="mute" style="font-size:13px">조원 ${team.members}명</span>`;
+      if (tb.innerHTML !== html) tb.innerHTML = html;
+    }
+
+    const strip = $('#strip');
+    strip.hidden = !team || S.phase === 'ready';
+    if (!strip.hidden) {
+      const html = S.scores.map(r => {
+        const t = tm[r.teamId] || { name: '?', color: '#fff' };
+        return `<span class="chip ${r.teamId === myTeam ? 'me' : ''}" style="--c:${esc(t.color)}">${r.rank}위 <i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)} <b>${r.total}</b></span>`;
+      }).join('');
+      if (strip.innerHTML !== html) strip.innerHTML = html;
+    }
+
+    let html;
+    if (!team) html = pickView();
+    else if (S.phase === 'ready') html = readyView(team);
+    else if (S.phase === 'playing') html = playView(team);
+    else if (S.phase === 'ended') html = endedView(team);
+    else if (S.phase === 'voting') html = voteView();
+    else html = resultView();
+    if (html !== lastHtml) { view.innerHTML = html; lastHtml = html; }
+    if (lb.open && lbId) openLb(lbId);
+    tick();
+  }
+
+  function tick() {
+    const el = $('#timer');
+    if (!S) return;
+    if (S.phase === 'playing') {
+      const left = S.endsAt - MC.now();
+      el.textContent = MC.fmt(left);
+      el.className = 'timer live' + (left <= 60000 ? ' hot' : '');
+    } else if (S.phase === 'ready') {
+      el.textContent = MC.fmt(S.durationMin * 60000);
+      el.className = 'timer';
+    } else {
+      el.textContent = MC.phaseLabel[S.phase];
+      el.className = 'timer off';
+    }
+  }
+  setInterval(tick, 250);
+
+  /* ---------- 크게 보기 & 투표 ---------- */
+  function openLb(id) {
+    const s = S.submissions.find(x => x.id === id);
+    if (!s) { if (lb.open) lb.close(); return; }
+    lbId = id;
+    const t = MC.teamMap(S)[s.teamId] || { name: '?', color: '#fff' };
+    const m = MC.missionMap(S)[s.missionId] || { title: '' };
+    const mediaKey = s.url;
+    const box = $('#lbMedia');
+    if (box.dataset.key !== mediaKey) { box.innerHTML = MC.media(s, { controls: true }); box.dataset.key = mediaKey; }
+    $('#lbInfo').innerHTML = `<div class="tn" style="font-size:20px"><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}</div><div class="mute">${esc(m.title)}</div>`;
+    let act = '';
+    if (S.phase === 'voting') {
+      if (s.teamId === myTeam) act = '<button class="btn block" disabled>우리 조 작품이에요</button>';
+      else if (s.id === myVote) act = '<button class="btn gold block" disabled>내가 투표한 컷</button>';
+      else act = `<button class="btn gold block" data-vote="${esc(s.id)}">이 컷에 투표하기</button>`;
+    }
+    $('#lbAct').innerHTML = act + '<button class="btn ghost block" data-close>닫기</button>';
+    if (!lb.open) lb.showModal();
+  }
+  lb.addEventListener('close', () => { lbId = null; const b = $('#lbMedia'); b.innerHTML = ''; b.dataset.key = ''; });
+  lb.addEventListener('click', e => {
+    if (e.target === lb || e.target.closest('[data-close]')) return lb.close();
+    const v = e.target.closest('[data-vote]');
+    if (v) {
+      v.disabled = true;
+      socket.emit('vote', { submissionId: v.dataset.vote }, r => {
+        if (r && r.ok) { myVote = r.myVote; MC.toast('투표 완료! 마감 전까지 바꿀 수 있어요'); lb.close(); lastHtml = ''; render(); }
+        else { v.disabled = false; MC.toast((r && r.error) || '투표에 실패했어요', true); }
+      });
+    }
+  });
+
+  /* ---------- 클릭 ---------- */
+  view.addEventListener('click', e => {
+    const t = e.target.closest('[data-team]');
+    if (t) {
+      socket.emit('pickTeam', { teamId: t.dataset.team }, r => {
+        if (r && r.ok) { myTeam = r.teamId; render(); }
+        else MC.toast((r && r.error) || '다시 시도해 주세요', true);
+      });
+      return;
+    }
+    if (e.target.closest('[data-change]')) { myTeam = null; lastHtml = ''; render(); return; }
+    const u = e.target.closest('[data-up]');
+    if (u) return startUpload(u.dataset.up);
+    const o = e.target.closest('[data-open]');
+    if (o) openLb(o.dataset.open);
+  });
+
+  /* ---------- 업로드 ---------- */
+  function startUpload(mid) {
+    const m = S.missions.find(x => x.id === mid);
+    if (!m) return;
+    if (S.phase !== 'playing') return MC.toast('지금은 올릴 수 없어요', true);
+    pending = mid;
+    fileIn.accept = m.kind === 'video' ? 'video/*' : m.kind === 'photo' ? 'image/*' : 'image/*,video/*';
+    fileIn.value = '';
+    fileIn.click();
+  }
+
+  async function shrink(file) {
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) || !window.createImageBitmap) return file;
+    try {
+      const bmp = await createImageBitmap(file);
+      const max = 1600, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (sc === 1 && file.size < 1.5e6) return file;
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
+    } catch (_) { return file; }
+  }
+
+  function send(fd, onp) {
+    return new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/upload');
+      x.upload.onprogress = e => { if (e.lengthComputable) onp(Math.min(99, Math.round(e.loaded / e.total * 100))); };
+      x.onload = () => {
+        let j = {}; try { j = JSON.parse(x.responseText); } catch (_) {}
+        if (x.status < 300 && j.ok) res(j); else rej(new Error(j.error || '업로드에 실패했어요'));
+      };
+      x.onerror = () => rej(new Error('네트워크가 불안정해요. 다시 시도해 주세요'));
+      x.send(fd);
+    });
+  }
+
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files && fileIn.files[0];
+    const mid = pending; pending = null;
+    if (!f || !mid) return;
+    const isVid = /^video\//.test(f.type);
+    if (!isVid && !/^image\//.test(f.type)) return MC.toast('사진이나 영상만 올릴 수 있어요', true);
+    const limit = S.maxMb * 1048576;
+    if (isVid && f.size > limit) return MC.toast(`영상이 ${S.maxMb}MB를 넘어요. 10초 이내로 다시 찍어 주세요`, true);
+    uploading[mid] = 0; lastHtml = ''; render();
+    try {
+      const body = isVid ? f : await shrink(f);
+      if (body.size > limit) throw new Error(`파일이 ${S.maxMb}MB를 넘어요`);
+      const fd = new FormData();
+      fd.append('teamId', myTeam); fd.append('missionId', mid); fd.append('deviceId', did);
+      fd.append('file', body, body.name || f.name || 'upload');
+      await send(fd, p => {
+        uploading[mid] = p;
+        const b = document.getElementById('pg-' + mid); if (b) b.style.width = p + '%';
+        const l = document.getElementById('pl-' + mid); if (l) l.textContent = p + '%';
+      });
+      MC.toast('인증 완료! 조원 모두에게 반영됐어요');
+    } catch (e) {
+      MC.toast(e.message || '업로드에 실패했어요', true);
+    }
+    delete uploading[mid]; lastHtml = ''; render();
+  });
+}
+</script>
+</body>
+</html>
