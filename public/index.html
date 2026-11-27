@@ -38,6 +38,11 @@
 .mission{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:10px;position:relative}
 .mission.done{border-color:rgba(62,230,176,.55)}
 .mission.rejected{border-color:var(--red)}
+.mission.now{border-width:2px;box-shadow:0 0 0 4px rgba(255,45,138,.18)}
+.mission.past{padding:12px 14px;gap:6px}
+.mission.past h3{font-size:18px}
+.mission.past p{display:none}
+.mission.past .thumb{aspect-ratio:16/9}
 .m-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .kind{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--mute)}
 .pts{font-family:"Black Han Sans",sans-serif;font-size:20px;color:var(--gold);white-space:nowrap}
@@ -140,20 +145,23 @@
     return `<section class="hero">
       <div class="badge" style="--c:${esc(team.color)}">${esc(team.name)}</div>
       <h2>입장 완료!</h2>
-      <p class="mute">조원 ${team.members}명 함께하는 중 · 미션 ${S.missionCount}개 · 제한 ${S.durationMin}분</p>
-      <p style="margin-top:14px">진행자가 시작하면 미션이 공개돼요.<br>휴대폰 카메라를 미리 준비해 주세요!</p>
+      <p class="mute">조원 ${team.members}명 함께하는 중 · 미션 ${S.missionCount}개 · 미션당 ${S.durationMin}분</p>
+      <p style="margin-top:14px">미션은 1번부터 하나씩 공개돼요.<br>휴대폰 카메라를 미리 준비해 주세요!</p>
       <div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
     </section>
     <p style="text-align:center"><button class="link" data-change>조를 잘못 골랐어요</button></p>`;
   }
 
-  function missionCard(m, s) {
+  function missionCard(m, s, active = true) {
     const up = uploading[m.id];
     const st = up != null ? 'uploading' : !s ? 'todo' : s.status === 'rejected' ? 'rejected' : 'done';
     const kindIcon = MC.icon[m.kind] || MC.icon.photo;
     let status = '', action = '', body = '';
     if (st === 'done') {
-      status = `<span class="state ok">${MC.icon.check} 인증 완료</span>`;
+      const sc = s.score === null || s.score === undefined
+        ? `<span class="mute" style="font-size:14px">· ${s.ai === 'queued' || s.ai === 'running' ? 'AI가 채점하는 중…' : '심사 대기'}</span>`
+        : `<span style="color:var(--gold);font-family:'Black Han Sans',sans-serif;font-size:18px">· ${s.score}점${m.points > 1 ? ` ×${m.points}` : ''}</span>`;
+      status = `<span class="state ok">${MC.icon.check} 인증 완료 ${sc}</span>${s.note && s.note !== '진행자 심사' ? `<p style="display:block;font-size:14px">${esc(s.note)}</p>` : ''}${s.aiItems && s.scoredBy === 'ai' ? `<p style="display:block;font-size:13px">${s.aiItems.map(it => `${esc(it.name)} ${it.score}/${it.max}${it.reason ? ' – ' + esc(it.reason) : ''}`).join('<br>')}</p>` : ''}`;
       body = `<button class="thumb" data-open="${esc(s.id)}" aria-label="인증 크게 보기">${MC.media(s)}</button>`;
       action = `<button class="btn ghost sm" data-up="${esc(m.id)}">${kindIcon} 다시 올리기</button>`;
     } else if (st === 'rejected') {
@@ -165,30 +173,57 @@
     } else {
       action = `<button class="btn block" data-up="${esc(m.id)}">${kindIcon} ${m.kind === 'video' ? '영상 찍고 올리기' : m.kind === 'any' ? '사진·영상 올리기' : '사진 찍고 올리기'}</button>`;
     }
-    return `<article class="mission ${st}">
-      <div class="m-head"><span class="kind">${kindIcon} ${MC.kindLabel(m.kind)} 미션</span><span class="pts">+${m.points}점</span></div>
+    if (!active) {
+      action = '';
+      if (st === 'todo') status = '<span class="state no">미완료</span>';
+      if (st === 'rejected') status = '<span class="state no">반려됨</span>';
+    }
+    return `<article class="mission ${st} ${active ? 'now' : 'past'}">
+      <div class="m-head"><span class="kind">${kindIcon} ${MC.kindLabel(m.kind)} · ${m.judge === 'host' ? '진행자 심사' : 'AI 심사'}</span><span class="pts">${m.points * 100}점 만점</span></div>
       <h3>${esc(m.title)}</h3>
       ${m.desc ? `<p>${esc(m.desc)}</p>` : ''}
       ${status}${body}${action}
     </article>`;
   }
 
+  function pastList(latest, upto) {
+    const past = S.missions.slice(0, upto);
+    if (!past.length) return '';
+    return `<div class="section-h"><h3>지난 미션</h3><span class="mute">${past.length}개</span></div>
+      <div class="missions">${past.slice().reverse().map(m => missionCard(m, latest[m.id], false)).join('')}</div>`;
+  }
+
   function playView(team) {
     const latest = latestByMission(team.id);
-    const done = S.missions.filter(m => latest[m.id] && latest[m.id].status !== 'rejected').length;
-    const pct = S.missions.length ? Math.round(done / S.missions.length * 100) : 0;
-    return `<section class="hero" style="padding-top:14px">
-      <h2>${esc(team.name)} 미션 ${done} / ${S.missions.length}</h2>
+    const m = S.missions[S.cur];
+    if (!m) return '<section class="hero"><h2>미션 준비 중…</h2></section>';
+    const pct = Math.round((S.cur + 1) / S.missionCount * 100);
+    return `<section class="hero" style="padding:14px 8px 10px">
+      <p><span class="chip" style="font-size:15px">미션 ${S.cur + 1} / ${S.missionCount}</span></p>
       <div class="meter"><i style="width:${pct}%"></i></div>
       <p class="mute">조원 누구든 올리면 모두의 화면에 바로 반영돼요</p>
     </section>
-    <div class="missions">${S.missions.map(m => missionCard(m, latest[m.id])).join('')}</div>`;
+    <div class="missions">${missionCard(m, latest[m.id], true)}</div>
+    ${pastList(latest, S.cur)}`;
   }
 
   function endedView(team) {
     const sc = S.scores.find(r => r.teamId === team.id) || { done: 0, total: 0, rank: '-' };
+    const latest = latestByMission(team.id);
+    if (S.cur < S.missionCount - 1) {
+      const m = S.missions[S.cur] || { title: '' };
+      const s = latest[m.id];
+      const ok = s && s.status !== 'rejected';
+      return `<section class="hero">
+        <h1 class="over" style="font-size:clamp(36px,11vw,56px)">${S.cur + 1}번 미션 종료!</h1>
+        <p style="margin-top:12px;font-size:18px">${esc(m.title)} · <b style="color:${ok ? 'var(--mint)' : 'var(--red)'}">${ok ? '인증 완료' : '미완료'}</b></p>
+        <p class="mute" style="margin-top:6px">${esc(team.name)} 현재 ${sc.rank}위 · ${sc.total}점</p>
+        <p style="margin-top:14px">진행자가 <b>${S.cur + 2}번 미션</b>을 곧 공개해요.<br>잠시 기다려 주세요!</p>
+        <div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
+      </section>${pastList(latest, S.cur + 1)}`;
+    }
     return `<section class="hero">
-      <h1 class="over">시간 종료!</h1>
+      <h1 class="over" style="font-size:clamp(36px,11vw,60px)">모든 미션 종료!</h1>
       <p style="margin-top:12px;font-size:18px"><b>${esc(team.name)}</b> · 미션 ${sc.done}/${S.missions.length} 완료 · 현재 ${sc.rank}위</p>
       <p class="mute" style="margin-top:10px">잠시 후 베스트 컷 투표가 시작돼요.<br>다른 조의 사진을 구경할 준비를 해 주세요!</p>
       <div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -226,7 +261,7 @@
     const tm = MC.teamMap(S), mm = MC.missionMap(S);
     const best = (S.voteResults || []).filter(v => v.rank <= 3);
     const subById = Object.fromEntries(S.submissions.map(s => [s.id, s]));
-    return `<section class="hero"><h1 style="color:var(--gold)">최종 결과</h1><p class="mute">미션 점수 + 베스트 컷 보너스 + 진행자 보너스</p></section>
+    return `<section class="hero"><h1 style="color:var(--gold)">최종 결과</h1><p class="mute">심사 점수 + 베스트 컷 보너스 + 진행자 보정</p></section>
     <ol class="podium">${S.scores.map(r => {
       const t = tm[r.teamId] || { name: '?', color: '#fff' };
       return `<li class="r${r.rank} ${r.teamId === myTeam ? 'me' : ''}" style="--c:${esc(t.color)}">

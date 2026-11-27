@@ -14,6 +14,7 @@ const multer = require('multer');
 const QRCode = require('qrcode');
 const archiver = require('archiver');
 const { Server } = require('socket.io');
+const AI = require('./ai');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_PIN = String(process.env.ADMIN_PIN || '1234');
@@ -28,16 +29,15 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const COLORS = ['#ff2d8a', '#3bc9ff', '#ffc23d', '#4fe08a', '#b07cff', '#ff7a45', '#22d3c5', '#f4f4f4', '#ff9ad5', '#9be15d'];
 
+// points = 가중치(×1, ×2). 각 미션은 100점 만점으로 심사하고 가중치를 곱해 합산
+// judge = 'ai'(AI 자동 채점, 진행자 수정 가능) | 'host'(진행자 직접 심사)
 const DEFAULT_MISSIONS = [
-  { title: '조원 전원 손하트 단체사진', desc: '한 명도 빠짐없이, 얼굴이 모두 보여야 인정', points: 1, kind: 'photo' },
-  { title: '다른 조 사람 3명과 셀카', desc: '우리 조 1명 이상 + 다른 조 3명 이상', points: 1, kind: 'photo' },
-  { title: '조원 전원 점프샷', desc: '모두가 공중에 떠 있는 순간을 포착', points: 2, kind: 'photo' },
-  { title: "신발로 'U+' 만들기", desc: '조원들 신발만 써서 글자를 완성', points: 2, kind: 'photo' },
-  { title: '사진첩에서 가장 오래된 사진', desc: '조원 휴대폰 중 가장 오래된 사진을 캡처해서 인증', points: 1, kind: 'photo' },
-  { title: '올해 가장 정신없던 순간 재연', desc: '콜 폭주, 마감 전날… 연기력이 곧 점수', points: 2, kind: 'photo' },
-  { title: '영화 포스터 패러디', desc: '아는 영화 포스터 하나를 조원들이 재현', points: 2, kind: 'photo' },
-  { title: '상담사분들께 보내는 감사 영상', desc: '10초 이내, 조원 전원 출연', points: 3, kind: 'video' }
+  { title: '조원 전원 하트 단체사진', desc: '하트사진을 만드세요', points: 1, kind: 'photo', judge: 'ai' },
+  { title: "신발로 'U+' 만들기", desc: '조원들 신발만 써서 글자를 완성', points: 2, kind: 'photo', judge: 'ai' },
+  { title: '가장 인상적인 사진', desc: '감동 또는 재미! 우리 조가 고른 가장 인상적인 사진 한 장', points: 1, kind: 'photo', judge: 'host' },
+  { title: '영화 포스터 패러디', desc: '아는 영화 포스터 하나를 조원들이 재현', points: 2, kind: 'photo', judge: 'ai' }
 ];
+const DEFAULT_TEAMS = ['CS1실', 'CS2실', '전문실', 'QAA', '강사', '운영'];
 
 const MIME_EXT = {
   'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
@@ -49,11 +49,12 @@ const MIME_EXT = {
 function defaultState() {
   return {
     title: '2026 리더 송년회 미션 챌린지',
-    durationMin: 15,
-    teams: [1, 2, 3, 4].map(i => ({ id: 't' + i, name: i + '조', color: COLORS[i - 1] })),
-    missions: DEFAULT_MISSIONS.map((m, i) => ({ id: 'm' + (i + 1), ...m })),
-    voteBonus: [3, 2, 1],
-    phase: 'ready', // ready → playing → ended → voting → results
+    durationMin: 5,
+    teams: DEFAULT_TEAMS.map((n, i) => ({ id: 't' + (i + 1), name: n, color: COLORS[i], size: 0 })),
+    missions: DEFAULT_MISSIONS.map((m, i) => ({ id: 'm' + (i + 1), ...m, rubric: m.judge === 'ai' ? AI.defaultRubric(m.title) : '' })),
+    voteBonus: [30, 20, 10],
+    phase: 'ready', // ready → (playing → ended) × 미션 수 → voting → results
+    cur: -1,        // 지금 진행 중인(또는 마지막으로 진행한) 미션 번호, 0부터
     endsAt: null,
     submissions: [],
     votes: {},   // deviceId → submissionId
@@ -68,6 +69,8 @@ try {
   S = { ...S, ...saved };
   // 파일이 사라진 업로드(무료 서버 재시작 등)는 목록에서 정리
   S.submissions = S.submissions.filter(s => fs.existsSync(path.join(UPLOAD_DIR, s.file)));
+  if (typeof S.cur !== 'number') S.cur = -1;
+  if (S.phase !== 'ready' && S.cur < 0) S.cur = 0;
 } catch (_) { /* 첫 실행 */ }
 
 let saveTimer = null;
@@ -99,20 +102,27 @@ function voteRanking() {
   });
 }
 
-function computeScores() {
-  const rows = {};
-  for (const t of S.teams) rows[t.id] = { teamId: t.id, mission: 0, bonus: 0, adjust: S.adjust[t.id] || 0, done: 0 };
-  const seen = new Set();
+function latestSubs() {
+  const map = {};
   for (const s of S.submissions) {
     if (s.status === 'rejected') continue;
-    const key = s.teamId + '|' + s.missionId;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const k = s.teamId + '|' + s.missionId;
+    if (!map[k] || map[k].at <= s.at) map[k] = s;
+  }
+  return Object.values(map);
+}
+
+function computeScores() {
+  const rows = {};
+  for (const t of S.teams) rows[t.id] = { teamId: t.id, mission: 0, bonus: 0, adjust: S.adjust[t.id] || 0, done: 0, pending: 0 };
+  // 조·미션별로 마지막에 올린(반려되지 않은) 인증만 심사 대상
+  for (const s of latestSubs()) {
     const m = S.missions.find(x => x.id === s.missionId);
     const r = rows[s.teamId];
     if (!m || !r) continue;
-    r.mission += m.points;
     r.done++;
+    if (typeof s.score === 'number') r.mission += Math.round(s.score * m.points);
+    else r.pending++;
   }
   if (S.phase === 'results') {
     for (const v of voteRanking()) if (rows[v.teamId]) rows[v.teamId].bonus += v.bonus;
@@ -124,10 +134,13 @@ function computeScores() {
   return list;
 }
 
-const pubSub = s => ({ id: s.id, teamId: s.teamId, missionId: s.missionId, url: '/media/' + s.file, kind: s.kind, status: s.status, at: s.at });
+const pubSub = s => ({ id: s.id, teamId: s.teamId, missionId: s.missionId, url: '/media/' + s.file, kind: s.kind, status: s.status, at: s.at, score: typeof s.score === 'number' ? s.score : null, note: s.note || '', ai: s.ai || null, aiItems: s.aiItems || null, scoredBy: s.scoredBy || null });
 
 function buildState(admin) {
   const open = admin || S.phase !== 'ready';
+  // 참가자에게는 지금까지 공개된 미션만 보여줌
+  const shown = admin ? S.missions : S.phase === 'ready' ? [] : S.missions.slice(0, S.cur + 1);
+  const shownIds = new Set(shown.map(m => m.id));
   const members = {};
   for (const t of Object.values(S.devices)) members[t] = (members[t] || 0) + 1;
   const ranking = voteRanking();
@@ -141,10 +154,13 @@ function buildState(admin) {
     voteBonus: S.voteBonus,
     teams: S.teams.map(t => ({ ...t, members: members[t.id] || 0 })),
     missionCount: S.missions.length,
-    missions: open ? S.missions : [],
-    submissions: open ? S.submissions.map(pubSub) : [],
+    cur: S.cur,
+    currentMissionId: S.missions[S.cur] ? S.missions[S.cur].id : null,
+    missions: shown,
+    submissions: open ? S.submissions.filter(x => admin || shownIds.has(x.missionId)).map(pubSub) : [],
     scores: computeScores(),
     voteCount: Object.keys(S.votes).length,
+    ai: admin ? (AI.provider() ? AI.provider().label : null) : undefined,
     voteResults: admin || S.phase === 'results' ? ranking.slice(0, 12) : null
   };
 }
@@ -211,12 +227,14 @@ app.post('/api/upload', (req, res) => {
     const team = S.teams.find(t => t.id === teamId);
     const mission = S.missions.find(m => m.id === missionId);
     if (!team || !mission) return fail(400, '조 또는 미션 정보가 맞지 않아요');
+    if (!S.missions[S.cur] || S.missions[S.cur].id !== mission.id) return fail(409, '지금 진행 중인 미션에만 올릴 수 있어요');
     const kind = req.file.mimetype.startsWith('video/') ? 'video' : 'photo';
     if (mission.kind !== 'any' && mission.kind !== kind) {
       return fail(400, mission.kind === 'video' ? '이 미션은 영상으로 올려주세요' : '이 미션은 사진으로 올려주세요');
     }
-    const sub = { id: newId('s'), teamId, missionId, file: req.file.filename, kind, status: 'ok', at: now, deviceId: cleanId(req.body.deviceId) };
+    const sub = { id: newId('s'), teamId, missionId, file: req.file.filename, kind, mime: req.file.mimetype, status: 'ok', at: now, deviceId: cleanId(req.body.deviceId) };
     S.submissions.push(sub);
+    if (mission.judge !== 'host' && kind === 'photo' && AI.provider()) queueAi(sub.id);
     save();
     broadcast();
     res.json({ ok: true, submission: pubSub(sub) });
@@ -308,6 +326,14 @@ io.on('connection', socket => {
 
   adminOn('admin:start', () => {
     if (S.phase !== 'ready') throw new Error('대기 중일 때만 시작할 수 있어요');
+    S.cur = 0;
+    S.phase = 'playing';
+    S.endsAt = Date.now() + S.durationMin * 60000;
+  });
+  adminOn('admin:next', () => {
+    if (S.phase !== 'ended') throw new Error('지금 미션이 끝난 뒤에 다음 미션을 시작할 수 있어요');
+    if (S.cur >= S.missions.length - 1) throw new Error('마지막 미션까지 끝났어요');
+    S.cur++;
     S.phase = 'playing';
     S.endsAt = Date.now() + S.durationMin * 60000;
   });
@@ -335,6 +361,25 @@ io.on('connection', socket => {
     if (!sub) throw new Error('없는 인증이에요');
     sub.status = p.status === 'rejected' ? 'rejected' : 'ok';
   });
+  adminOn('admin:rescore', p => {
+    const sub = S.submissions.find(s => s.id === cleanId(p.id));
+    if (!sub) throw new Error('없는 인증이에요');
+    if (!AI.provider()) throw new Error('AI 키가 설정되지 않았어요 (Render 환경변수 확인)');
+    if (sub.kind !== 'photo') throw new Error('영상은 진행자가 직접 채점해 주세요');
+    delete sub.score; delete sub.note; delete sub.aiItems; delete sub.scoredBy;
+    queueAi(sub.id);
+  });
+  adminOn('admin:score', p => {
+    const sub = S.submissions.find(s => s.id === cleanId(p.id));
+    if (!sub) throw new Error('없는 인증이에요');
+    if (p.score === null || p.score === '') { delete sub.score; delete sub.note; delete sub.scoredBy; delete sub.aiItems; return; }
+    const n = Number(p.score);
+    if (!Number.isFinite(n)) throw new Error('점수는 0~100 사이 숫자로 입력해 주세요');
+    sub.score = Math.max(0, Math.min(100, Math.round(n)));
+    sub.note = str(p.note, 120) || '진행자 심사';
+    sub.scoredBy = 'host';
+    if (sub.ai) sub.ai = 'done';
+  });
   adminOn('admin:adjust', p => {
     const t = S.teams.find(x => x.id === cleanId(p.teamId));
     if (!t) throw new Error('없는 조예요');
@@ -353,14 +398,21 @@ io.on('connection', socket => {
     const id = cleanId(p.id);
     if (!removeSubs(x => x.id === id)) throw new Error('없는 인증이에요');
   });
-  adminOn('admin:deleteMission', p => {
+  const keepCur = fn => {
+    const curId = S.missions[S.cur] && S.missions[S.cur].id;
+    fn();
+    if (S.cur < 0) return;
+    const i = S.missions.findIndex(m => m.id === curId);
+    S.cur = i >= 0 ? i : Math.min(S.cur, S.missions.length - 1);
+  };
+  adminOn('admin:deleteMission', p => keepCur(() => {
     const id = cleanId(p.id);
     if (!S.missions.some(m => m.id === id)) throw new Error('없는 미션이에요');
     if (S.missions.length <= 1) throw new Error('미션이 하나 이상 있어야 해요');
     S.missions = S.missions.filter(m => m.id !== id);
     removeSubs(x => x.missionId === id);
-  });
-  adminOn('admin:settings', p => {
+  }));
+  adminOn('admin:settings', p => keepCur(() => {
     const names = Array.isArray(p.teams) ? p.teams.slice(0, 12) : [];
     if (names.length < 2) throw new Error('조는 2개 이상이어야 해요');
     if (S.phase !== 'ready' && names.length !== S.teams.length) throw new Error('조 개수는 대기 중일 때만 바꿀 수 있어요 (조 이름은 바꿀 수 있어요)');
@@ -368,27 +420,71 @@ io.on('connection', socket => {
       .map(m => ({
         id: S.missions.some(x => x.id === cleanId(m.id)) ? cleanId(m.id) : newId('m'),
         title: str(m.title, 40), desc: str(m.desc, 80),
-        points: clampInt(m.points, 1, 10, 1),
-        kind: ['photo', 'video', 'any'].includes(m.kind) ? m.kind : 'photo'
+        points: clampInt(m.points, 1, 5, 1),
+        kind: ['photo', 'video', 'any'].includes(m.kind) ? m.kind : 'photo',
+        judge: m.judge === 'host' ? 'host' : 'ai',
+        rubric: String(m.rubric == null ? '' : m.rubric).slice(0, 4000)
       }))
       .filter(m => m.title);
     if (!ms.length) throw new Error('미션이 하나 이상 있어야 해요');
     S.title = str(p.title, 40) || S.title;
     S.durationMin = clampInt(p.durationMin, 1, 120, S.durationMin);
-    S.teams = names.map((n, i) => ({ id: 't' + (i + 1), name: str(n, 16) || `${i + 1}조`, color: COLORS[i % COLORS.length] }));
+    const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+    S.teams = names.map((n, i) => ({ id: 't' + (i + 1), name: str(n, 16) || `${i + 1}조`, color: COLORS[i % COLORS.length], size: clampInt(sizes[i], 0, 99, 0) }));
     const keep = new Set(ms.map(m => m.id));
     S.missions = ms;
     removeSubs(x => !keep.has(x.missionId) || !S.teams.some(t => t.id === x.teamId));
     for (const [d, t] of Object.entries(S.devices)) if (!S.teams.some(x => x.id === t)) delete S.devices[d];
     for (const t of Object.keys(S.adjust)) if (!S.teams.some(x => x.id === t)) delete S.adjust[t];
-  });
+  }));
   adminOn('admin:reset', p => {
     for (const s of S.submissions) fs.unlink(path.join(UPLOAD_DIR, s.file), () => {});
     S.submissions = []; S.votes = {}; S.adjust = {};
-    S.phase = 'ready'; S.endsAt = null;
+    S.phase = 'ready'; S.endsAt = null; S.cur = -1;
     if (p.clearTeams) S.devices = {};
   });
 });
+
+/* ---------- AI 채점 대기열 ---------- */
+const aiQueue = [];
+let aiRunning = 0;
+function queueAi(id) {
+  const sub = S.submissions.find(s => s.id === id);
+  if (!sub) return;
+  sub.ai = 'queued';
+  if (!aiQueue.includes(id)) aiQueue.push(id);
+  pumpAi();
+}
+function pumpAi() {
+  while (aiRunning < 2 && aiQueue.length) {
+    const id = aiQueue.shift();
+    const sub = S.submissions.find(s => s.id === id);
+    if (!sub) continue;
+    const mission = S.missions.find(m => m.id === sub.missionId);
+    const team = S.teams.find(t => t.id === sub.teamId);
+    if (!mission || !team) { delete sub.ai; continue; }
+    aiRunning++;
+    sub.ai = 'running'; broadcast();
+    AI.scorePhoto({ filePath: path.join(UPLOAD_DIR, sub.file), mime: sub.mime, mission, teamName: team.name, teamSize: team.size })
+      .then(r => {
+        const cur = S.submissions.find(s => s.id === id);
+        if (!cur || cur.scoredBy === 'host') return;
+        cur.score = r.total;
+        cur.aiItems = r.items;
+        cur.note = r.invalid ? '무효 판정 — 진행자 확인 필요' : r.comment;
+        cur.scoredBy = 'ai';
+        cur.ai = r.invalid ? 'invalid' : 'done';
+      })
+      .catch(e => {
+        const cur = S.submissions.find(s => s.id === id);
+        if (cur) { cur.ai = 'error'; cur.aiError = String(e.message || e).slice(0, 200); }
+        console.error('[AI 채점 실패]', e.message || e);
+      })
+      .finally(() => { aiRunning--; save(); broadcast(); pumpAi(); });
+  }
+}
+// 재시작 때 채점이 끝나지 않은 사진은 다시 대기열에
+for (const s of S.submissions) if (s.ai === 'queued' || s.ai === 'running') setTimeout(() => queueAi(s.id), 1000);
 
 setInterval(() => {
   if (S.phase === 'playing' && S.endsAt && Date.now() >= S.endsAt) {
@@ -400,4 +496,6 @@ setInterval(() => {
 server.listen(PORT, () => {
   console.log(`미션 챌린지 서버 실행: http://localhost:${PORT}  (진행자: /host, 큰 화면: /board)`);
   if (!process.env.ADMIN_PIN) console.log('⚠ ADMIN_PIN 환경변수가 없어 기본 PIN 1234를 사용합니다.');
+  const ap = AI.provider();
+  console.log(ap ? `AI 채점 켜짐: ${ap.label}${ap.model ? ' (' + ap.model + ')' : ''}` : 'AI 키 없음: 진행자가 직접 채점합니다.');
 });

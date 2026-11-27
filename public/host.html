@@ -51,10 +51,18 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .grid3{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
 @media(max-width:600px){.grid3{grid-template-columns:minmax(0,1fr)}}
 .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
-.mrow{display:grid;grid-template-columns:28px minmax(0,1.4fr) minmax(0,1.6fr) 84px 108px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.mrow{display:grid;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1.3fr) 118px 90px 128px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .mrow .n{font-family:"Black Han Sans",sans-serif;color:var(--mute);text-align:center}
 .mrow .del{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;cursor:pointer;color:var(--red);font-weight:900}
-@media(max-width:760px){.mrow{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 44px}.mrow .desc{grid-column:2/5}.mrow .n{grid-row:span 3}}
+@media(max-width:860px){.mrow{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px}.mrow .ttl-in,.mrow .desc{grid-column:2/6}.mrow .n{grid-row:span 3}}
+.rub{grid-column:2/-1}.rub summary{cursor:pointer;color:var(--gold);font-size:14px;font-weight:700;padding:4px 0}.rub textarea{font-size:14px;line-height:1.5;margin-top:6px}
+.names{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important}.tsz{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:6px;align-items:center}
+.fi .sc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fi .sc input{min-height:34px;padding:4px 8px;font-size:15px;width:72px}
+.fi .scv{font-family:"Black Han Sans",sans-serif;font-size:20px;color:var(--gold)}
+.fi .wait{color:var(--pink);font-weight:700}
+.fi.old{opacity:.5}
+.fi.need{border-color:var(--pink)}
 .lock{background:var(--panel2);border-radius:12px;padding:10px 12px;color:var(--mute);font-size:14px}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:12px;min-width:0}
 fieldset:disabled{opacity:.55}
@@ -97,7 +105,7 @@ fieldset:disabled{opacity:.55}
           <thead><tr><th>순위</th><th>조</th><th class="num">인원</th><th class="num">완료</th><th class="num">미션</th><th class="num">베스트컷</th><th class="num">보정</th><th class="num">합계</th></tr></thead>
           <tbody id="score"></tbody>
         </table></div>
-        <p class="mute" style="font-size:13px;margin-top:8px">보정: 가장 오래된 사진 같은 진행자 재량 점수를 ±1점씩 줄 수 있어요. 베스트 컷 보너스는 결과 발표 때 더해져요.</p>
+        <p class="mute" style="font-size:13px;margin-top:8px">미션 점수 = 심사 점수(100점 만점) × 가중치. 조마다 마지막으로 올린 인증만 반영돼요. 보정은 ±5점씩, 베스트 컷 보너스(30·20·10점)는 결과 발표 때 더해져요.</p>
       </section>
     </div>
 
@@ -119,11 +127,11 @@ fieldset:disabled{opacity:.55}
         <fieldset id="setFs">
           <div class="grid3">
             <div class="field"><label for="sTitle">게임 제목</label><input id="sTitle" maxlength="40"></div>
-            <div class="field"><label for="sDur">제한 시간(분)</label><input id="sDur" type="number" min="1" max="120"></div>
+            <div class="field"><label for="sDur">미션당 제한 시간(분)</label><input id="sDur" type="number" min="1" max="120"></div>
             <div class="field"><label for="sTeams">조 개수</label><input id="sTeams" type="number" min="2" max="12"></div>
           </div>
-          <div class="field"><label>조 이름</label><div class="names" id="sNames"></div></div>
-          <div class="field"><label>미션 (제목 · 설명 · 점수 · 종류)</label><div id="sMissions"></div>
+          <div class="field"><label>조 이름 · 인원 (인원은 AI 참여도 채점에 쓰여요)</label><div class="names" id="sNames"></div></div>
+          <div class="field"><label>미션 (제목 · 설명 · 가중치 · 종류 · 심사) — 각 미션은 100점 만점 × 가중치</label><div id="sMissions"></div>
             <button type="button" class="btn ghost sm" id="addM" style="justify-self:start;margin-top:8px">+ 미션 추가</button></div>
           <div class="row"><button class="btn" id="saveBtn">설정 저장</button><button type="button" class="btn ghost" id="revert">되돌리기</button><span class="mute" id="dirty"></span></div>
         </fieldset>
@@ -189,19 +197,24 @@ fieldset:disabled{opacity:.55}
     $('#steps').innerHTML = ORDER.map((p, i) => `<span class="${i === idx ? 'on' : i < idx ? 'past' : ''}">${i + 1}. ${MC.phaseLabel[p]}</span>`).join('');
     const players = S.teams.reduce((a, t) => a + t.members, 0);
     const uploads = S.submissions.length;
+    const N = S.missions.length, cm = S.missions[S.cur], nm = S.missions[S.cur + 1];
+    const curDone = cm ? new Set(S.submissions.filter(s => s.missionId === cm.id && s.status !== 'rejected').map(s => s.teamId)).size : 0;
+    const isLast = S.cur >= N - 1;
     const notes = {
-      ready: `참가자 ${players}명 입장 · 미션 ${S.missions.length}개 · ${S.durationMin}분`,
-      playing: `인증 ${uploads}건 올라옴 · 참가자 ${players}명`,
-      ended: `인증 ${uploads}건 · 연장하면 바로 재개돼요`,
+      ready: `참가자 ${players}명 입장 · 미션 ${N}개 · 미션당 ${S.durationMin}분`,
+      playing: `미션 ${S.cur + 1}/${N} · ${cm ? cm.title : ''} · 인증 완료 ${curDone}/${S.teams.length}개 조`,
+      ended: `미션 ${S.cur + 1}/${N} 끝 · 인증 완료 ${curDone}/${S.teams.length}개 조` + (nm ? ` · 다음: ${nm.title}` : ' · 마지막 미션까지 끝났어요'),
       voting: `투표 ${S.voteCount}표 / 참가자 ${players}명`,
       results: `참가자 화면에 최종 순위가 공개됐어요`
     };
-    $('#phase').innerHTML = `${esc(MC.phaseLabel[S.phase])}<small>${esc(notes[S.phase])}</small>`;
+    const big = S.phase === 'playing' ? `미션 ${S.cur + 1} 진행 중` : S.phase === 'ended' ? (isLast ? '모든 미션 종료' : `미션 ${S.cur + 1} 종료`) : MC.phaseLabel[S.phase];
+    $('#phase').innerHTML = `${esc(big)}<small>${esc(notes[S.phase])}</small>`;
     const B = (a, label, cls = '') => `<button class="btn ${cls}" data-act="${a}">${label}</button>`;
     const btns = {
-      ready: B('start', `게임 시작 (${S.durationMin}분)`, 'mint'),
-      playing: B('add60', '+1분', 'ghost') + B('add180', '+3분', 'ghost') + B('end', '지금 종료', 'red'),
-      ended: B('voting', '베스트 컷 투표 시작', 'gold') + B('add180', '+3분 연장해서 재개', 'ghost'),
+      ready: B('start', `1번 미션 시작 (${S.durationMin}분)`, 'mint'),
+      playing: B('add60', '+1분', 'ghost') + B('add180', '+3분', 'ghost') + B('end', '이 미션 종료', 'red'),
+      ended: (isLast ? B('voting', '베스트 컷 투표 시작', 'gold') : B('next', `${S.cur + 2}번 미션 시작 (${S.durationMin}분)`, 'mint'))
+        + B('add60', '+1분 연장해서 재개', 'ghost') + (isLast ? '' : B('voting', '남은 미션 건너뛰고 투표', 'ghost')),
       voting: B('results', '투표 마감 · 결과 발표', 'gold'),
       results: B('voting', '투표 다시 열기', 'ghost')
     };
@@ -211,10 +224,12 @@ fieldset:disabled{opacity:.55}
   $('#ctlBtns').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
-    if (a === 'start') act('admin:start', {}, '게임 시작!');
+    if (a === 'start') act('admin:start', {}, '1번 미션 시작!');
+    else if (a === 'next') act('admin:next', {}, '다음 미션 시작!');
     else if (a === 'add60') act('admin:addTime', { sec: 60 }, '1분 연장');
     else if (a === 'add180') act('admin:addTime', { sec: 180 }, '3분 연장');
-    else if (a === 'end') { if (confirm('지금 미션을 종료할까요? 참가자들은 더 이상 올릴 수 없어요.')) act('admin:end', {}, '미션 종료'); }
+    else if (a === 'end') { if (confirm('이 미션을 지금 종료할까요? 참가자들은 이 미션에 더 이상 올릴 수 없어요.')) act('admin:end', {}, '미션 종료'); }
+    else if (a === 'voting' && S.phase === 'ended' && S.cur < S.missions.length - 1) { if (confirm('남은 미션을 건너뛰고 바로 베스트 컷 투표를 열까요?')) act('admin:voting', {}, '투표를 열었어요'); }
     else if (a === 'voting') act('admin:voting', {}, '투표를 열었어요');
     else if (a === 'results') { if (confirm('투표를 마감하고 결과를 발표할까요?')) act('admin:results', {}, '결과 발표!'); }
   });
@@ -225,8 +240,8 @@ fieldset:disabled{opacity:.55}
     const html = S.scores.map(r => {
       const t = tm[r.teamId] || { name: '?', color: '#fff', members: 0 };
       return `<tr><td><b>${r.rank}위</b></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><i class="dot" style="--c:${esc(t.color)}"></i><b>${esc(t.name)}</b></span></td>
-        <td class="num">${t.members}</td><td class="num">${r.done}/${S.missions.length}</td><td class="num">${r.mission}</td><td class="num">${r.bonus}</td>
-        <td class="num"><span class="adj"><button data-adj="${esc(r.teamId)}" data-d="-1" aria-label="${esc(t.name)} 1점 빼기">−</button><b style="min-width:26px;text-align:center">${r.adjust}</b><button data-adj="${esc(r.teamId)}" data-d="1" aria-label="${esc(t.name)} 1점 더하기">+</button></span></td>
+        <td class="num">${t.members}</td><td class="num">${r.done}/${S.missions.length}${r.pending ? `<br><span style="color:var(--pink);font-size:12px">심사대기 ${r.pending}</span>` : ''}</td><td class="num">${r.mission}</td><td class="num">${r.bonus}</td>
+        <td class="num"><span class="adj"><button data-adj="${esc(r.teamId)}" data-d="-5" aria-label="${esc(t.name)} 5점 빼기">−</button><b style="min-width:26px;text-align:center">${r.adjust}</b><button data-adj="${esc(r.teamId)}" data-d="5" aria-label="${esc(t.name)} 5점 더하기">+</button></span></td>
         <td class="num tot">${r.total}</td></tr>`;
     }).join('');
     if ($('#score').innerHTML !== html) $('#score').innerHTML = html;
@@ -239,20 +254,38 @@ fieldset:disabled{opacity:.55}
   /* ---------- 피드 ---------- */
   function renderFeed() {
     const tm = MC.teamMap(S), mm = MC.missionMap(S);
-    const opts = `<option value="all">전체 조</option>` + S.teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+    const opts = `<option value="all">전체 조</option><option value="pending">심사 대기만</option>` + S.teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
     const sel = $('#feedFilter');
-    if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; sel.value = S.teams.some(t => t.id === filter) ? filter : 'all'; }
-    const list = S.submissions.filter(s => filter === 'all' || s.teamId === filter).slice().reverse();
-    $('#feedCount').textContent = `${list.length}건`;
+    if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; sel.value = S.teams.some(t => t.id === filter) || filter === 'pending' ? filter : 'all'; }
+    const latest = {};
+    for (const s of S.submissions) if (s.status !== 'rejected') { const k = s.teamId + '|' + s.missionId; if (!latest[k] || latest[k].at <= s.at) latest[k] = s; }
+    const live = new Set(Object.values(latest).map(s => s.id));
+    const pendN = Object.values(latest).filter(s => s.score === null).length;
+    const list = S.submissions.filter(s => filter === 'all' || (filter === 'pending' ? live.has(s.id) && s.score === null : s.teamId === filter)).slice().reverse();
+    $('#feedCount').textContent = `${list.length}건` + (pendN ? ` · 심사 대기 ${pendN}건` : '') + (S.ai ? ` · AI 채점: ${S.ai} 연결됨` : ' · AI 키 없음(직접 채점)');
     const html = list.length ? list.map(s => {
       const t = tm[s.teamId] || { name: '?', color: '#fff' }, m = mm[s.missionId] || { title: '(삭제된 미션)' };
       const time = new Date(s.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      return `<div class="fi ${s.status === 'rejected' ? 'rejected' : ''}">
+      const isLive = live.has(s.id), w = m.points || 1;
+      const scoreRow = s.status === 'rejected' ? '<span class="mute">반려 · 점수 없음</span>'
+        : !isLive ? '<span class="mute">이전 업로드 · 점수 미반영</span>'
+        : `<div class="sc">${s.score === null
+              ? (s.ai === 'queued' || s.ai === 'running' ? '<span class="wait">AI 채점 중…</span>'
+                : s.ai === 'error' ? '<span class="wait">AI 채점 실패 · 직접 입력</span>'
+                : `<span class="wait">${m.judge === 'host' || !S.ai || s.kind !== 'photo' ? '진행자 심사 대기' : 'AI 심사 대기'}</span>`)
+              : `<span class="scv">${s.score}점</span>${w > 1 ? `<span class="mute">×${w}</span>` : ''}<span class="mute" style="font-size:12px">${s.scoredBy === 'ai' ? 'AI' : '진행자'}${s.ai === 'invalid' ? ' · 무효' : ''}</span>`}</div>
+           ${s.aiItems && s.scoredBy === 'ai' ? `<span class="mute" style="font-size:12px;line-height:1.4">${s.aiItems.map(it => `${esc(it.name)} ${it.score}/${it.max}`).join(' · ')}</span>` : ''}
+           ${m.judge !== 'host' && S.ai && s.kind === 'photo' && s.ai !== 'queued' && s.ai !== 'running' ? `<button class="btn sm ghost" data-rescore="${esc(s.id)}">AI 다시 채점</button>` : ''}
+           <div class="sc"><input type="number" min="0" max="100" inputmode="numeric" id="sc-${esc(s.id)}" placeholder="0~100" value="${s.score === null ? '' : s.score}" aria-label="심사 점수"><button class="btn sm" data-score="${esc(s.id)}">저장</button></div>
+           ${s.note && s.note !== '진행자 심사' ? `<span class="mute" style="font-size:12px">${esc(s.note)}</span>` : ''}`;
+      return `<div class="fi ${s.status === 'rejected' ? 'rejected' : ''} ${!isLive && s.status !== 'rejected' ? 'old' : ''} ${isLive && s.score === null ? 'need' : ''}">
         <button class="thumb" data-open="${esc(s.id)}" aria-label="크게 보기">${MC.media(s)}</button>
         <div class="meta"><b><i class="dot" style="--c:${esc(t.color)}"></i>${esc(t.name)}</b><span>${esc(m.title)}</span><span class="mute">${time}</span>
+        ${scoreRow}
         <div class="row" style="gap:6px;flex-wrap:nowrap">${s.status === 'rejected' ? `<button class="btn sm ghost" style="flex:1" data-st="ok" data-id="${esc(s.id)}">반려 취소</button>` : `<button class="btn sm ghost" style="flex:1" data-st="rejected" data-id="${esc(s.id)}">반려</button>`}<button class="btn sm ghost" style="color:var(--red)" data-delsub="${esc(s.id)}" aria-label="인증 삭제">삭제</button></div></div></div>`;
     }).join('') : '<div class="empty">아직 올라온 인증이 없어요</div>';
-    if (html !== lastFeed) { $('#feed').innerHTML = html; lastFeed = html; }
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#feed');
+    if (html !== lastFeed && !typing) { $('#feed').innerHTML = html; lastFeed = html; }
 
     const vr = S.voteResults || [];
     $('#vrCard').hidden = !(S.phase === 'voting' || S.phase === 'results') || !vr.length;
@@ -266,7 +299,29 @@ fieldset:disabled{opacity:.55}
     if ($('#vr').innerHTML !== vh) $('#vr').innerHTML = vh;
   }
   $('#feedFilter').addEventListener('change', e => { filter = e.target.value; lastFeed = ''; renderFeed(); });
+  function saveScore(id) {
+    const el = document.getElementById('sc-' + id);
+    const v = el ? el.value.trim() : '';
+    if (v !== '' && !(Number(v) >= 0 && Number(v) <= 100)) return MC.toast('점수는 0~100 사이로 입력해 주세요', true);
+    if (el) el.blur();
+    act('admin:score', { id, score: v === '' ? null : Number(v) }, v === '' ? '점수를 비웠어요' : `${v}점 저장`);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id && e.target.id.startsWith('sc-')) { e.preventDefault(); saveScore(e.target.id.slice(3)); }
+  });
+  document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('#feed')) setTimeout(() => { if (S) renderFeed(); }, 50); });
   document.addEventListener('click', e => {
+    const lbs = e.target.closest('[data-lbscore]');
+    if (lbs) {
+      const v = $('#lbsc').value.trim();
+      if (v !== '' && !(Number(v) >= 0 && Number(v) <= 100)) return MC.toast('점수는 0~100 사이로 입력해 주세요', true);
+      lb.close();
+      return act('admin:score', { id: lbs.dataset.lbscore, score: v === '' ? null : Number(v) }, v === '' ? '점수를 비웠어요' : `${v}점 저장`);
+    }
+    const rs = e.target.closest('[data-rescore]');
+    if (rs) return act('admin:rescore', { id: rs.dataset.rescore }, 'AI 채점을 다시 요청했어요');
+    const sb = e.target.closest('[data-score]');
+    if (sb) return saveScore(sb.dataset.score);
     const ds = e.target.closest('[data-delsub]');
     if (ds) {
       if (!confirm('이 인증을 완전히 삭제할까요? 파일과 투표도 함께 지워져요.')) return;
@@ -285,7 +340,7 @@ fieldset:disabled{opacity:.55}
     const t = MC.teamMap(S)[s.teamId] || { name: '?' }, m = MC.missionMap(S)[s.missionId] || { title: '' };
     $('#lbMedia').innerHTML = MC.media(s, { controls: true });
     $('#lbInfo').innerHTML = `<b>${esc(t.name)}</b> · ${esc(m.title)}`;
-    $('#lbAct').innerHTML = (s.status === 'rejected'
+    $('#lbAct').innerHTML = (s.status === 'rejected' ? '' : `<div class="row" style="width:100%;flex-wrap:nowrap"><input type="number" min="0" max="100" inputmode="numeric" id="lbsc" placeholder="심사 점수 0~100" value="${s.score === null ? '' : s.score}" aria-label="심사 점수"><button class="btn" data-lbscore="${esc(s.id)}">점수 저장</button></div>`) + (s.status === 'rejected'
       ? `<button class="btn ghost block" data-st="ok" data-id="${esc(s.id)}">반려 취소</button>`
       : `<button class="btn red block" data-st="rejected" data-id="${esc(s.id)}">반려 (점수 제외)</button>`)
       + `<button class="btn ghost block" style="color:var(--red)" data-delsub="${esc(s.id)}">완전히 삭제</button>`
@@ -300,6 +355,7 @@ fieldset:disabled{opacity:.55}
     return {
       title: S.title, durationMin: S.durationMin,
       teams: S.teams.map(t => t.name),
+      sizes: S.teams.map(t => t.size || 0),
       missions: S.missions.map(m => ({ ...m }))
     };
   }
@@ -308,14 +364,16 @@ fieldset:disabled{opacity:.55}
     $('#sTitle').value = d.title;
     $('#sDur').value = d.durationMin;
     $('#sTeams').value = d.teams.length;
-    $('#sNames').innerHTML = d.teams.map((n, i) => `<input data-tn="${i}" value="${esc(n)}" maxlength="16" aria-label="${i + 1}번째 조 이름">`).join('');
+    $('#sNames').innerHTML = d.teams.map((n, i) => `<div class="tsz"><input data-tn="${i}" value="${esc(n)}" maxlength="16" aria-label="${i + 1}번째 조 이름"><input data-ts="${i}" type="number" min="0" max="99" inputmode="numeric" value="${d.sizes[i] || ''}" placeholder="인원" aria-label="${i + 1}번째 조 인원"><span class="mute">명</span></div>`).join('');
     $('#sMissions').innerHTML = d.missions.map((m, i) => `<div class="mrow">
       <span class="n">${i + 1}</span>
-      <input data-mf="title" data-i="${i}" value="${esc(m.title)}" maxlength="40" placeholder="미션 제목" aria-label="미션 ${i + 1} 제목">
+      <input class="ttl-in" data-mf="title" data-i="${i}" value="${esc(m.title)}" maxlength="40" placeholder="미션 제목" aria-label="미션 ${i + 1} 제목">
       <input class="desc" data-mf="desc" data-i="${i}" value="${esc(m.desc || '')}" maxlength="80" placeholder="설명 (선택)" aria-label="미션 ${i + 1} 설명">
-      <select data-mf="points" data-i="${i}" aria-label="미션 ${i + 1} 점수">${[1, 2, 3, 4, 5].map(p => `<option value="${p}" ${+m.points === p ? 'selected' : ''}>${p}점</option>`).join('')}</select>
+      <select data-mf="points" data-i="${i}" aria-label="미션 ${i + 1} 가중치">${[1, 2, 3].map(p => `<option value="${p}" ${+m.points === p ? 'selected' : ''}>×${p} (${p * 100}점)</option>`).join('')}</select>
       <select data-mf="kind" data-i="${i}" aria-label="미션 ${i + 1} 종류">${[['photo', '사진'], ['video', '영상'], ['any', '둘 다']].map(([v, l]) => `<option value="${v}" ${m.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button type="button" class="del" data-del="${i}" aria-label="미션 ${i + 1} 삭제">✕</button></div>`).join('');
+      <select data-mf="judge" data-i="${i}" aria-label="미션 ${i + 1} 심사 방식">${[['ai', 'AI 심사'], ['host', '진행자 심사']].map(([v, l]) => `<option value="${v}" ${(m.judge || 'ai') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button type="button" class="del" data-del="${i}" aria-label="미션 ${i + 1} 삭제">✕</button>
+      ${(m.judge || 'ai') === 'ai' ? `<details class="rub"><summary>AI 평가 규칙 보기·수정</summary><textarea data-mf="rubric" data-i="${i}" rows="12" aria-label="미션 ${i + 1} AI 평가 규칙" placeholder="비워 두면 기본 평가표를 써요">${esc(m.rubric || '')}</textarea></details>` : ''}</div>`).join('');
     $('#dirty').textContent = dirty ? '저장하지 않은 변경이 있어요' : '';
   }
   function markDirty() { dirty = true; $('#dirty').textContent = '저장하지 않은 변경이 있어요'; }
@@ -327,12 +385,15 @@ fieldset:disabled{opacity:.55}
       const n = Math.max(2, Math.min(12, parseInt(el.value, 10) || 2));
       while (draft.teams.length < n) draft.teams.push(`${draft.teams.length + 1}조`);
       draft.teams.length = n;
+      while (draft.sizes.length < n) draft.sizes.push(0);
+      draft.sizes.length = n;
       markDirty(); drawSettings(); return;
     } else if (el.dataset.tn) draft.teams[+el.dataset.tn] = el.value;
+    else if (el.dataset.ts) draft.sizes[+el.dataset.ts] = el.value;
     else if (el.dataset.mf) draft.missions[+el.dataset.i][el.dataset.mf] = el.value;
     markDirty();
   });
-  $('#setForm').addEventListener('change', e => { if (e.target.dataset.mf) { draft.missions[+e.target.dataset.i][e.target.dataset.mf] = e.target.value; markDirty(); } });
+  $('#setForm').addEventListener('change', e => { if (e.target.dataset.mf) { draft.missions[+e.target.dataset.i][e.target.dataset.mf] = e.target.value; markDirty(); if (e.target.dataset.mf === 'judge') drawSettings(); } });
   $('#sMissions').addEventListener('click', e => {
     const d = e.target.closest('[data-del]'); if (!d) return;
     const i = +d.dataset.del, m = draft.missions[i];
@@ -345,7 +406,7 @@ fieldset:disabled{opacity:.55}
       else MC.toast((r && r.error) || '삭제에 실패했어요', true);
     });
   });
-  $('#addM').addEventListener('click', () => { draft.missions.push({ title: '', desc: '', points: 1, kind: 'photo' }); markDirty(); drawSettings(); const ins = $('#sMissions').querySelectorAll('[data-mf="title"]'); ins[ins.length - 1].focus(); });
+  $('#addM').addEventListener('click', () => { draft.missions.push({ title: '', desc: '', points: 1, kind: 'photo', judge: 'ai' }); markDirty(); drawSettings(); const ins = $('#sMissions').querySelectorAll('[data-mf="title"]'); ins[ins.length - 1].focus(); });
   $('#revert').addEventListener('click', () => { dirty = false; draft = fromState(); drawSettings(); });
   $('#setForm').addEventListener('submit', e => {
     e.preventDefault();

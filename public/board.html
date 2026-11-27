@@ -16,6 +16,8 @@ body{overflow:hidden}
 .phase{font-size:clamp(16px,1.6vw,28px);color:var(--mute);font-weight:700}
 .big{font-family:"Black Han Sans",sans-serif;font-size:clamp(64px,11vw,200px);line-height:.9;font-variant-numeric:tabular-nums;color:var(--ink)}
 .big.hot{color:var(--red)}
+.curm{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,52px);line-height:1.15;color:var(--gold)}
+.curm small{display:block;font-family:"Noto Sans KR",sans-serif;font-size:.45em;color:var(--mute);font-weight:700}
 .qrbox{display:flex;gap:1.6vw;align-items:center;background:var(--panel);border-radius:2vw;padding:1.4vw}
 .qrbox img{width:clamp(120px,15vw,260px);aspect-ratio:1;background:#fff;border-radius:1vw;padding:.6vw}
 .qrbox b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(20px,2.2vw,40px);display:block;line-height:1.15}
@@ -45,6 +47,7 @@ body{overflow:hidden}
   <section class="left">
     <div><div class="ttl" id="ttl">미션 챌린지</div><div class="phase" id="phase">연결 중</div></div>
     <div class="big" id="big">--:--</div>
+    <div class="curm" id="curm" hidden></div>
     <div class="qrbox" id="qrbox"><img src="/qr.svg" alt="참가 QR"><div><b>QR 찍고<br>우리 조 선택!</b><span id="url"></span></div></div>
   </section>
   <section class="right">
@@ -71,7 +74,11 @@ body{overflow:hidden}
     const tm = MC.teamMap(S);
     $('#phase').textContent = S.phase === 'voting' ? `베스트 컷 투표 중 · ${S.voteCount}표` : MC.phaseLabel[S.phase];
     $('#qrbox').hidden = S.phase === 'results';
-    const max = Math.max(1, ...S.scores.map(r => r.total), S.missions.reduce((a, m) => a + m.points, 0) * 0.6);
+    const cm = S.missions[S.cur];
+    const showCur = (S.phase === 'playing' || S.phase === 'ended') && cm;
+    $('#curm').hidden = !showCur;
+    if (showCur) $('#curm').innerHTML = `<small>미션 ${S.cur + 1} / ${S.missionCount}${S.phase === 'ended' ? ' · 종료' : ''}</small>${esc(cm.title)}`;
+    const max = Math.max(1, ...S.scores.map(r => r.total), S.missions.reduce((a, m) => a + m.points * 100, 0) * 0.6);
     const bars = S.scores.map(r => {
       const t = tm[r.teamId] || { name: '?', color: '#fff' };
       return `<div class="bar" style="--c:${esc(t.color)}"><span class="rk">${r.rank}위</span><span class="nm">${esc(t.name)}</span><span class="tr"><i style="width:${Math.max(2, r.total / max * 100)}%"></i></span><span class="pt">${r.total}</span></div>`;
