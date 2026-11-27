@@ -340,10 +340,30 @@ io.on('connection', socket => {
     if (!t) throw new Error('없는 조예요');
     S.adjust[t.id] = (S.adjust[t.id] || 0) + clampInt(p.delta, -10, 10, 0);
   });
+  function removeSubs(pred) {
+    const gone = S.submissions.filter(pred);
+    if (!gone.length) return 0;
+    const ids = new Set(gone.map(x => x.id));
+    for (const x of gone) fs.unlink(path.join(UPLOAD_DIR, x.file), () => {});
+    S.submissions = S.submissions.filter(x => !ids.has(x.id));
+    for (const [d, sid] of Object.entries(S.votes)) if (ids.has(sid)) delete S.votes[d];
+    return gone.length;
+  }
+  adminOn('admin:deleteSub', p => {
+    const id = cleanId(p.id);
+    if (!removeSubs(x => x.id === id)) throw new Error('없는 인증이에요');
+  });
+  adminOn('admin:deleteMission', p => {
+    const id = cleanId(p.id);
+    if (!S.missions.some(m => m.id === id)) throw new Error('없는 미션이에요');
+    if (S.missions.length <= 1) throw new Error('미션이 하나 이상 있어야 해요');
+    S.missions = S.missions.filter(m => m.id !== id);
+    removeSubs(x => x.missionId === id);
+  });
   adminOn('admin:settings', p => {
-    if (S.phase !== 'ready') throw new Error('대기 중일 때만 설정을 바꿀 수 있어요');
     const names = Array.isArray(p.teams) ? p.teams.slice(0, 12) : [];
     if (names.length < 2) throw new Error('조는 2개 이상이어야 해요');
+    if (S.phase !== 'ready' && names.length !== S.teams.length) throw new Error('조 개수는 대기 중일 때만 바꿀 수 있어요 (조 이름은 바꿀 수 있어요)');
     const ms = (Array.isArray(p.missions) ? p.missions.slice(0, 30) : [])
       .map(m => ({
         id: S.missions.some(x => x.id === cleanId(m.id)) ? cleanId(m.id) : newId('m'),
@@ -356,7 +376,9 @@ io.on('connection', socket => {
     S.title = str(p.title, 40) || S.title;
     S.durationMin = clampInt(p.durationMin, 1, 120, S.durationMin);
     S.teams = names.map((n, i) => ({ id: 't' + (i + 1), name: str(n, 16) || `${i + 1}조`, color: COLORS[i % COLORS.length] }));
+    const keep = new Set(ms.map(m => m.id));
     S.missions = ms;
+    removeSubs(x => !keep.has(x.missionId) || !S.teams.some(t => t.id === x.teamId));
     for (const [d, t] of Object.entries(S.devices)) if (!S.teams.some(x => x.id === t)) delete S.devices[d];
     for (const t of Object.keys(S.adjust)) if (!S.teams.some(x => x.id === t)) delete S.adjust[t];
   });
